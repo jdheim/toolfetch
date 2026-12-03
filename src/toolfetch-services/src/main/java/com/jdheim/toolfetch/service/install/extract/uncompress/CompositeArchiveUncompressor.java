@@ -12,7 +12,7 @@ import com.jdheim.toolfetch.logging.ToolFetchLogger;
 import com.jdheim.toolfetch.service.install.extract.model.ArchiveWithCompressorInputStream;
 import org.apache.commons.compress.archivers.ArchiveException;
 
-public class CompositeArchiveUncompressor extends AutoDetectArchiveUncompressor {
+public class CompositeArchiveUncompressor implements Uncompressor {
 
     private final List<Uncompressor> uncompressors;
 

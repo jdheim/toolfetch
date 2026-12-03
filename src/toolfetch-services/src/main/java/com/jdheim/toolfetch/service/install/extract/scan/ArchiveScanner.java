@@ -40,7 +40,11 @@ public class ArchiveScanner implements PathScanner {
     private final Uncompressor uncompressor;
 
     public ArchiveScanner() {
-        uncompressor = new CompositeArchiveUncompressor();
+        this(new CompositeArchiveUncompressor());
+    }
+
+    public ArchiveScanner(Uncompressor uncompressor) {
+        this.uncompressor = uncompressor;
     }
 
     @Override
@@ -48,20 +52,24 @@ public class ArchiveScanner implements PathScanner {
         LOGGER.log("archive-scan.started", archivePath);
         long startTime = System.nanoTime();
         try {
-            try (InputStream in = Files.newInputStream(archivePath)) {
-                byte[] signature = in.readNBytes(ZIP_SIGNATURE_SIZE);
-                if (ZipArchiveInputStream.matches(signature, signature.length)) {
-                    try (ZipFile zip = ZipFile.builder().setPath(archivePath).get()) {
-                        return scanZip(zip);
-                    }
+            if (isZipArchive(archivePath)) {
+                try (ZipFile zip = ZipFile.builder().setPath(archivePath).get()) {
+                    return scanZip(zip);
                 }
             }
-            try (ArchiveWithCompressorInputStream acis = uncompressor.uncompress(archivePath)) {
-                return scanStream(acis);
+            try (ArchiveWithCompressorInputStream archiveStream = uncompressor.uncompress(archivePath)) {
+                return scanStream(archiveStream);
             }
         } finally {
             String elapsedTime = LogHelper.elapsedTime(startTime);
             LOGGER.log("archive-scan.completed", elapsedTime);
+        }
+    }
+
+    private boolean isZipArchive(Path archivePath) throws IOException {
+        try (InputStream input = Files.newInputStream(archivePath)) {
+            byte[] signature = input.readNBytes(ZIP_SIGNATURE_SIZE);
+            return ZipArchiveInputStream.matches(signature, signature.length);
         }
     }
 
@@ -75,30 +83,34 @@ public class ArchiveScanner implements PathScanner {
             ZipArchiveEntry entry = entries.nextElement();
             if (entry.isDirectory() || !zip.canReadEntryData(entry)) continue;
             int mode = entry.getUnixMode();
-            if (entry.isUnixSymlink() || (mode & OWNER_OR_GROUP_EXECUTE_MASK) != 0
-                    || entry.getExtraField(PKWARE_UNIX_EXTRA_FIELD_ID) != null) {
+            if (requiresUnixMode(entry)) {
                 modes.put(entry.getDataOffset(), mode);
             }
             ArchiveZipBombValidator.validateEntryCount(++totalArchiveEntries);
             if (commonParentPossible) {
-                topLevelDir = scanEntry(entry, topLevelDir);
+                topLevelDir = ArchiveRootPaths.commonParent(entry, topLevelDir);
                 commonParentPossible = topLevelDir != null;
             }
         }
-        return new ScanResult(topLevelDirPath(topLevelDir), Map.copyOf(modes));
+        return new ScanResult(topLevelDirPath(topLevelDir), modes);
     }
 
-    private ScanResult scanStream(ArchiveWithCompressorInputStream acis) throws IOException {
+    private boolean requiresUnixMode(ZipArchiveEntry entry) {
+        boolean executable = (entry.getUnixMode() & OWNER_OR_GROUP_EXECUTE_MASK) != 0;
+        return entry.isUnixSymlink() || executable || entry.getExtraField(PKWARE_UNIX_EXTRA_FIELD_ID) != null;
+    }
+
+    private ScanResult scanStream(ArchiveWithCompressorInputStream archiveStream) throws IOException {
         ArchiveEntry archiveEntry;
         Path topLevelDir = null;
         int totalArchiveEntries = 0;
 
-        while ((archiveEntry = acis.getNextEntry()) != null) {
-            if (!acis.canReadEntryData(archiveEntry) || archiveEntry.isDirectory()) continue;
+        while ((archiveEntry = archiveStream.getNextEntry()) != null) {
+            if (!archiveStream.canReadEntryData(archiveEntry) || archiveEntry.isDirectory()) continue;
 
             ArchiveZipBombValidator.validateEntryCount(++totalArchiveEntries);
 
-            topLevelDir = scanEntry(archiveEntry, topLevelDir);
+            topLevelDir = ArchiveRootPaths.commonParent(archiveEntry, topLevelDir);
             if (topLevelDir == null) {
                 return new ScanResult(StringUtils.EMPTY, Map.of());
             }
@@ -114,49 +126,6 @@ public class ArchiveScanner implements PathScanner {
             LOGGER.log("archive-scan.top-level-dir-found", topLevelDirPath);
         }
         return topLevelDirPath;
-    }
-
-    private @Nullable Path scanEntry(ArchiveEntry archiveEntry, @Nullable Path topLevelDir) {
-        Path archiveEntryParent = getParent(archiveEntry);
-        if (archiveEntryParent == null) {
-            return null;
-        }
-        if (topLevelDir == null) {
-            topLevelDir = archiveEntryParent;
-        } else if (!isWithinTopLevelDir(topLevelDir, archiveEntryParent)) {
-            topLevelDir = getCommonParent(topLevelDir, archiveEntryParent);
-        }
-        return topLevelDir;
-    }
-
-    private @Nullable Path getParent(ArchiveEntry archiveEntry) {
-        String entryName = archiveEntry.getName();
-        return Path.of(entryName).getParent();
-    }
-
-    boolean isWithinTopLevelDir(Path topLevelDir, Path archiveEntryParent) {
-        return topLevelDir.equals(archiveEntryParent) || archiveEntryParent.startsWith(topLevelDir);
-    }
-
-    @Nullable Path getCommonParent(Path topLevelDir, @Nullable Path archiveEntryParent) {
-        if (archiveEntryParent == null) {
-            return null;
-        }
-        if (isAncestorOfTopLevelDir(topLevelDir, archiveEntryParent)) {
-            return archiveEntryParent;
-        } else if (matchesFirstSegmentOfTopLevelDir(topLevelDir, archiveEntryParent)) {
-            return getCommonParent(topLevelDir, archiveEntryParent.getParent());
-        }
-        return null;
-    }
-
-    boolean isAncestorOfTopLevelDir(Path topLevelDir, Path archiveEntryParent) {
-        return topLevelDir.startsWith(archiveEntryParent);
-    }
-
-    boolean matchesFirstSegmentOfTopLevelDir(Path topLevelDir, Path archiveEntryParent) {
-        return topLevelDir.getNameCount() > 0 && archiveEntryParent.getNameCount() > 0 && topLevelDir.getName(0)
-                .equals(archiveEntryParent.getName(0));
     }
 
 }

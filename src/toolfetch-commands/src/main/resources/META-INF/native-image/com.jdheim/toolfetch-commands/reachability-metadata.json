@@ -568,6 +568,66 @@
       ]
     },
     {
+      "type": "com.jdheim.toolfetch.service.install.extract.ArchiveEntryPaths",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.jdheim.toolfetch.service.install.extract.ArchiveEntryPermissions",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.jdheim.toolfetch.service.install.extract.ArchiveEntryWriter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.jdheim.toolfetch.service.install.extract.ArchiveStreamExtractor",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.jdheim.toolfetch.service.install.extract.model.ArchiveWithCompressorInputStream",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.apache.commons.compress.archivers.ArchiveInputStream",
+            "org.apache.commons.compress.compressors.CompressorInputStream"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.jdheim.toolfetch.service.install.extract.scan.ArchiveRootPaths",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.jdheim.toolfetch.service.install.extract.scan.PathScanner"
+    },
+    {
       "type": "com.jdheim.toolfetch.service.install.extract.uncompress.AutoDetectArchiveUncompressor",
       "methods": [
         {
@@ -734,7 +794,8 @@
         {
           "name": "<init>",
           "parameterTypes": [
-            "boolean"
+            "boolean",
+            "int"
           ]
         }
       ]
@@ -1238,12 +1299,41 @@
         ]
       },
       {
+        "returnType": "jlong",
+        "parameterTypes": [
+          "void*",
+          "jlong",
+          "jint"
+        ]
+      },
+      {
+        "returnType": "jlong",
+        "parameterTypes": [
+          "void*",
+          "void*",
+          "jlong",
+          "void*",
+          "jlong"
+        ],
+        "options": {
+          "critical": {
+            "allowHeapAccess": true
+          }
+        }
+      },
+      {
+        "returnType": "jlong",
+        "parameterTypes": [
+          "void*",
+          "jlong"
+        ]
+      },
+      {
         "returnType": "void*",
         "parameterTypes": [
           "void*",
           "jlong",
           "jint",
-          "jint",
           "jint"
         ],
         "options": {
@@ -1251,36 +1341,6 @@
             "allowHeapAccess": true
           }
         }
-      },
-      {
-        "returnType": "jlong",
-        "parameterTypes": [
-          "void*",
-          "jlong",
-          "jint"
-        ]
-      },
-      {
-        "returnType": "jlong",
-        "parameterTypes": [
-          "void*",
-          "void*",
-          "jlong",
-          "void*",
-          "jlong"
-        ],
-        "options": {
-          "critical": {
-            "allowHeapAccess": true
-          }
-        }
-      },
-      {
-        "returnType": "jlong",
-        "parameterTypes": [
-          "void*",
-          "jlong"
-        ]
       },
       {
         "returnType": "jint",
@@ -1302,10 +1362,13 @@
         }
       },
       {
-        "returnType": "jlong",
+        "returnType": "void*",
         "parameterTypes": [
           "void*",
-          "jlong"
+          "jlong",
+          "jint",
+          "jint",
+          "jint"
         ],
         "options": {
           "critical": {
@@ -1333,11 +1396,8 @@
         }
       },
       {
-        "returnType": "jlong",
+        "returnType": "jint",
         "parameterTypes": [
-          "void*",
-          "void*",
-          "jlong",
           "void*",
           "jlong"
         ],
@@ -1361,6 +1421,21 @@
           "void*",
           "jlong",
           "void*",
+          "jint"
+        ],
+        "options": {
+          "critical": {
+            "allowHeapAccess": true
+          }
+        }
+      },
+      {
+        "returnType": "jlong",
+        "parameterTypes": [
+          "void*",
+          "void*",
+          "jlong",
+          "jint",
           "jint"
         ],
         "options": {
@@ -1393,10 +1468,15 @@
         ]
       },
       {
-        "returnType": "jint",
+        "returnType": "jlong",
         "parameterTypes": [
           "void*",
-          "jlong"
+          "void*",
+          "jlong",
+          "void*",
+          "void*",
+          "jlong",
+          "void*"
         ],
         "options": {
           "critical": {
@@ -1438,29 +1518,6 @@
         "returnType": "jlong",
         "parameterTypes": [
           "void*",
-          "void*"
-        ]
-      },
-      {
-        "returnType": "jlong",
-        "parameterTypes": [
-          "void*",
-          "void*",
-          "jlong",
-          "jint",
-          "jint"
-        ],
-        "options": {
-          "critical": {
-            "allowHeapAccess": true
-          }
-        }
-      },
-      {
-        "returnType": "jlong",
-        "parameterTypes": [
-          "void*",
-          "void*",
           "jlong"
         ],
         "options": {
@@ -1473,18 +1530,8 @@
         "returnType": "jlong",
         "parameterTypes": [
           "void*",
-          "void*",
-          "jlong",
-          "void*",
-          "void*",
-          "jlong",
           "void*"
-        ],
-        "options": {
-          "critical": {
-            "allowHeapAccess": true
-          }
-        }
+        ]
       },
       {
         "returnType": "jlong",
@@ -1534,6 +1581,19 @@
         "returnType": "jlong",
         "parameterTypes": [
           "void*",
+          "void*",
+          "jlong"
+        ],
+        "options": {
+          "critical": {
+            "allowHeapAccess": true
+          }
+        }
+      },
+      {
+        "returnType": "jlong",
+        "parameterTypes": [
+          "void*",
           "jint",
           "jint"
         ]
@@ -1554,20 +1614,6 @@
           "jint",
           "jint"
         ]
-      },
-      {
-        "returnType": "void*",
-        "parameterTypes": [
-          "void*",
-          "jlong",
-          "jint",
-          "jint"
-        ],
-        "options": {
-          "critical": {
-            "allowHeapAccess": true
-          }
-        }
       },
       {
         "returnType": "jint",
@@ -1630,6 +1676,21 @@
           "jlong",
           "jint",
           "jint"
+        ],
+        "options": {
+          "critical": {
+            "allowHeapAccess": true
+          }
+        }
+      },
+      {
+        "returnType": "jlong",
+        "parameterTypes": [
+          "void*",
+          "void*",
+          "jlong",
+          "void*",
+          "jlong"
         ],
         "options": {
           "critical": {

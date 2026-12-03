@@ -36,6 +36,11 @@ class ScanResultTest {
     }
 
     @Test
+    void testConstructorPreservesExistingTrailingSlash() {
+        assertThat(new ScanResult("tools/", zipModes).topLevelDir()).isEqualTo("tools/");
+    }
+
+    @Test
     void testZipModesCannotBeModified() {
         assertThatExceptionOfType(UnsupportedOperationException.class)
                 .isThrownBy(() -> scanResult.zipModes().clear());

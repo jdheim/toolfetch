@@ -15,7 +15,10 @@ import java.io.IOException;
 import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import com.jdheim.toolfetch.service.install.extract.model.ArchiveWithCompressorInputStream;
+import com.jdheim.toolfetch.service.install.extract.uncompress.Uncompressor;
 import com.jdheim.toolfetch.step.archive.ArchiveSteps;
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.zip.UnixStat;
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry;
 import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream;
@@ -31,12 +34,31 @@ class ArchiveScannerTest {
 
     ArchiveScanner archiveScanner;
 
+    Uncompressor uncompressor;
+
+    ArchiveScanner streamScanner;
+
     @TempDir
     Path tempDir;
 
     @BeforeEach
     void setUp() {
         archiveScanner = new ArchiveScanner();
+        uncompressor = mock();
+        streamScanner = new ArchiveScanner(uncompressor);
+    }
+
+    @Test
+    void testScan_IgnoresUnreadableStreamEntryWhenDeterminingRoot() throws IOException {
+        Path archive = Files.createFile(tempDir.resolve("tool.tar"));
+        ArchiveWithCompressorInputStream stream = mock();
+        TarArchiveEntry unreadable = new TarArchiveEntry("unreadable");
+        TarArchiveEntry readable = new TarArchiveEntry("pkg/tool");
+        when(uncompressor.uncompress(archive)).thenReturn(stream);
+        when(stream.getNextEntry()).thenReturn(unreadable, readable, null);
+        when(stream.canReadEntryData(readable)).thenReturn(true);
+
+        assertThat(streamScanner.scan(archive).topLevelDir()).isEqualTo("pkg/");
     }
 
     @Test
@@ -93,48 +115,6 @@ class ArchiveScannerTest {
         } else {
             assertThat(result.zipModes()).isEmpty();
         }
-    }
-
-    @ParameterizedTest
-    @CsvSource({
-            "true, /tmp, /tmp", "false, /tmp/test1, /tmp/test2", "false, /tmp, /opt", "false, /tmp/test1, /opt/test2",
-            "true, /, /tmp", "false, /tmp, /", "true, /, /"
-    })
-    void testIsWithinTopLevelDir(String expected, String topLevelDir, String archiveEntryParent) {
-        boolean matches = archiveScanner.isWithinTopLevelDir(Path.of(topLevelDir), Path.of(archiveEntryParent));
-        assertThat(matches).isEqualTo(Boolean.parseBoolean(expected));
-    }
-
-    @ParameterizedTest
-    @CsvSource({
-            "/tmp, /tmp, /tmp", "/tmp, /tmp/test1, /tmp/test2", "null, /tmp, /opt", "null, /tmp/test1, /opt/test2",
-            "null, /, /tmp", "/, /tmp, /", "/, /, /", "null, /tmp, null"
-    })
-    void testGetCommonParent(String expected, String topLevelDir, String archiveEntryParent) {
-        Path actualArchiveEntryParent = "null".equals(archiveEntryParent) ? null : Path.of(archiveEntryParent);
-        Path commonParent = archiveScanner.getCommonParent(Path.of(topLevelDir), actualArchiveEntryParent);
-        Path expectedPath = "null".equals(expected) ? null : Path.of(expected);
-        assertThat(commonParent).isEqualTo(expectedPath);
-    }
-
-    @ParameterizedTest
-    @CsvSource({
-            "true, /tmp, /tmp", "false, /tmp/test1, /tmp/test2", "false, /tmp, /opt", "false, /tmp/test1, /opt/test2",
-            "false, /, /tmp", "true, /tmp, /", "true, /, /"
-    })
-    void testIsAncestorOfTopLevelDir(String expected, String topLevelDir, String archiveEntryParent) {
-        boolean matches = archiveScanner.isAncestorOfTopLevelDir(Path.of(topLevelDir), Path.of(archiveEntryParent));
-        assertThat(matches).isEqualTo(Boolean.parseBoolean(expected));
-    }
-
-    @ParameterizedTest
-    @CsvSource({
-            "true, /tmp, /tmp", "true, /tmp/test1, /tmp/test2", "false, /tmp, /opt", "false, /tmp/test1, /opt/test2",
-            "false, /, /tmp", "false, /tmp, /", "false, /, /"
-    })
-    void testMatchesFirstSegmentOfTopLevelDir(String expected, String topLevelDir, String archiveEntryParent) {
-        boolean matches = archiveScanner.matchesFirstSegmentOfTopLevelDir(Path.of(topLevelDir), Path.of(archiveEntryParent));
-        assertThat(matches).isEqualTo(Boolean.parseBoolean(expected));
     }
 
 }

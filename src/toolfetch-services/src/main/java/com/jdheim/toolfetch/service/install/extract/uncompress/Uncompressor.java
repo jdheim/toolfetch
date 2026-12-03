@@ -11,7 +11,9 @@ import com.jdheim.toolfetch.service.install.extract.model.ArchiveWithCompressorI
 
 public interface Uncompressor {
 
-    boolean isApplicable(Path archivePath);
+    default boolean isApplicable(Path archivePath) {
+        return true;
+    }
 
     ArchiveWithCompressorInputStream uncompress(Path archivePath) throws IOException;
 

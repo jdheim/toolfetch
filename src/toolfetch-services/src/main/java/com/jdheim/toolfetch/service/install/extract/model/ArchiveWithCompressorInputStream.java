@@ -16,61 +16,60 @@ import org.jspecify.annotations.Nullable;
 
 public class ArchiveWithCompressorInputStream implements AutoCloseable, InputStreamStatistics {
 
-    private final ArchiveInputStream<? extends ArchiveEntry> ais;
+    private final ArchiveInputStream<? extends ArchiveEntry> archiveStream;
 
-    private final @Nullable CompressorInputStream lastCis;
+    private final @Nullable InputStreamStatistics statistics;
 
     @SuppressFBWarnings(value = "EI_EXPOSE_REP2",
             justification = "Streams are intentionally stored. Cannot be defensively copied")
-    public ArchiveWithCompressorInputStream(ArchiveInputStream<? extends ArchiveEntry> ais,
-            @Nullable CompressorInputStream lastCis) {
-        this.ais = ais;
-        this.lastCis = lastCis;
+    public ArchiveWithCompressorInputStream(ArchiveInputStream<? extends ArchiveEntry> archiveStream,
+            @Nullable CompressorInputStream lastCompressorStream) {
+        this.archiveStream = archiveStream;
+        statistics = selectStatistics(archiveStream, lastCompressorStream);
     }
 
-    /// Security Hotspot (java:S5042) - Expanding archive files without controlling resource consumption is security-sensitive. See [ArchiveZipBombValidator]
+    /// Security Hotspot (java:S5042): expanding archives requires resource limits. See [ArchiveZipBombValidator].
     @SuppressWarnings("java:S5042")
     public ArchiveEntry getNextEntry() throws IOException {
-        return ais.getNextEntry();
+        return archiveStream.getNextEntry();
     }
 
     public boolean canReadEntryData(final ArchiveEntry archiveEntry) {
-        return ais.canReadEntryData(archiveEntry);
+        return archiveStream.canReadEntryData(archiveEntry);
     }
 
-    public int read(byte[] b) throws IOException {
-        return ais.read(b);
+    public int read(byte[] buffer) throws IOException {
+        return archiveStream.read(buffer);
+    }
+
+    private static @Nullable InputStreamStatistics selectStatistics(ArchiveInputStream<? extends ArchiveEntry> archiveStream,
+            @Nullable CompressorInputStream lastCompressorStream) {
+        if (archiveStream instanceof InputStreamStatistics archiveStatistics) {
+            return archiveStatistics;
+        }
+        if (lastCompressorStream instanceof InputStreamStatistics compressorStatistics) {
+            return compressorStatistics;
+        }
+        return null;
     }
 
     public boolean hasInputStreamStatistics() {
-        return ais instanceof InputStreamStatistics || lastCis instanceof InputStreamStatistics;
+        return statistics != null;
     }
 
     @Override
     public long getCompressedCount() {
-        if (ais instanceof InputStreamStatistics streamStatistics) {
-            return streamStatistics.getCompressedCount();
-        }
-        if (lastCis instanceof InputStreamStatistics streamStatistics) {
-            return streamStatistics.getCompressedCount();
-        }
-        return 0;
+        return statistics != null ? statistics.getCompressedCount() : 0;
     }
 
     @Override
     public long getUncompressedCount() {
-        if (ais instanceof InputStreamStatistics streamStatistics) {
-            return streamStatistics.getUncompressedCount();
-        }
-        if (lastCis instanceof InputStreamStatistics streamStatistics) {
-            return streamStatistics.getUncompressedCount();
-        }
-        return 0;
+        return statistics != null ? statistics.getUncompressedCount() : 0;
     }
 
     @Override
     public void close() throws IOException {
-        ais.close();
+        archiveStream.close();
     }
 
 }

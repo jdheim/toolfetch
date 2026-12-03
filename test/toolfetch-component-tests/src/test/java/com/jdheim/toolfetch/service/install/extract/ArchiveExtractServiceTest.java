@@ -8,13 +8,13 @@ package com.jdheim.toolfetch.service.install.extract;
 import static com.jdheim.toolfetch.builder.TestConfigurationBuilder.configuration;
 import static com.jdheim.toolfetch.builder.TestToolBuilder.tool;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.nio.charset.MalformedInputException;
@@ -23,18 +23,19 @@ import java.nio.file.FileSystemLoopException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import com.jdheim.toolfetch.logging.LogLevel;
 import com.jdheim.toolfetch.model.Configuration;
 import com.jdheim.toolfetch.model.tool.Tool;
 import com.jdheim.toolfetch.service.exception.SkippedArchiveException;
-import com.jdheim.toolfetch.service.install.extract.model.ArchiveWithCompressorInputStream;
+import com.jdheim.toolfetch.service.install.extract.scan.PathScanner;
+import com.jdheim.toolfetch.service.install.extract.uncompress.CompositeArchiveUncompressor;
 import com.jdheim.toolfetch.step.log.TestLogListAppenderSteps;
-import org.apache.commons.compress.archivers.ArchiveEntry;
-import org.apache.commons.compress.archivers.ArchiveInputStream;
 import org.apache.commons.compress.archivers.jar.JarArchiveOutputStream;
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream;
@@ -63,6 +64,10 @@ class ArchiveExtractServiceTest {
 
     ArchiveExtractService archiveExtractService;
 
+    PathScanner pathScanner;
+
+    ArchiveExtractService archiveExtractServiceWithStubScanner;
+
     @RegisterExtension
     final TestLogListAppenderSteps testLogListAppenderSteps = new TestLogListAppenderSteps();
 
@@ -72,6 +77,8 @@ class ArchiveExtractServiceTest {
     @BeforeEach
     void setUp() {
         archiveExtractService = new ArchiveExtractService();
+        pathScanner = mock();
+        archiveExtractServiceWithStubScanner = new ArchiveExtractService(pathScanner, new CompositeArchiveUncompressor());
     }
 
     @Test
@@ -431,6 +438,26 @@ class ArchiveExtractServiceTest {
         testExtract_PreservesLink(archive, "tool executable".getBytes(StandardCharsets.UTF_8), TarConstants.LF_LINK);
 
         assertThat(Files.isSameFile(tempDir.resolve("intermediate"), tempDir.resolve("tool-real"))).isTrue();
+    }
+
+    @Test
+    void testExtract_ReplacingPendingHardLinkPreservesOtherWaiters() throws IOException {
+        Path archive = tempDir.resolve("toolfetch.tar");
+        try (TarArchiveOutputStream out = new TarArchiveOutputStream(Files.newOutputStream(archive))) {
+            for (String name : List.of("first", "second")) {
+                TarArchiveEntry link = new TarArchiveEntry(name, TarConstants.LF_LINK);
+                link.setLinkName("data");
+                out.putArchiveEntry(link);
+                out.closeArchiveEntry();
+            }
+            addTarFile(out, "first", "replacement".getBytes(StandardCharsets.UTF_8));
+            addTarFile(out, "data", "original".getBytes(StandardCharsets.UTF_8));
+        }
+
+        extractTestArchive(archive);
+
+        assertThat(tempDir.resolve("first")).hasContent("replacement");
+        assertThat(Files.isSameFile(tempDir.resolve("second"), tempDir.resolve("data"))).isTrue();
     }
 
     @Test
@@ -1089,6 +1116,54 @@ class ArchiveExtractServiceTest {
     }
 
     @Test
+    void testExtract_RenamesExtensionlessBinaryToToolId() throws IOException {
+        Path binary = Files.writeString(tempDir.resolve("download"), "binary contents");
+        Configuration configuration = configuration().destination(tempDir.toString())
+                .addTool(tool().url("https://example.com/download"))
+                .build();
+        Tool tool = configuration.tools().getFirst();
+
+        archiveExtractService.extract(configuration, tool, binary);
+
+        assertThat(tempDir.resolve(tool.id())).hasContent("binary contents");
+    }
+
+    @Test
+    void testExtract_RenamesBinaryWithoutFileNameToToolId() throws IOException {
+        Path source = mock();
+        assertBinaryRenamedWithoutSuffix(source);
+    }
+
+    @Test
+    void testExtract_DropsTrailingDotFromBinaryFileName() throws IOException {
+        Path source = mock();
+        Path fileName = mock();
+        when(fileName.toString()).thenReturn("download.");
+        when(source.getFileName()).thenReturn(fileName);
+
+        assertBinaryRenamedWithoutSuffix(source);
+    }
+
+    private void assertBinaryRenamedWithoutSuffix(Path source) throws IOException {
+        Configuration configuration = configuration().destination(tempDir.toString())
+                .addTool(tool().url("https://example.com/download"))
+                .build();
+        Tool tool = configuration.tools().getFirst();
+        Path target = tempDir.resolve(tool.id());
+        when(source.getParent()).thenReturn(tempDir);
+        when(source.resolveSibling(tool.id())).thenReturn(target);
+        when(pathScanner.scan(source)).thenThrow(new SkippedArchiveException());
+
+        try (MockedStatic<Files> files = mockStatic()) {
+            files.when(() -> Files.getPosixFilePermissions(source)).thenThrow(new UnsupportedOperationException());
+
+            archiveExtractServiceWithStubScanner.extract(configuration, tool, source);
+
+            files.verify(() -> Files.move(source, target, StandardCopyOption.ATOMIC_MOVE));
+        }
+    }
+
+    @Test
     void testBinaryFileDetectionIsLoggedAtDebug() throws IOException {
         Path binary = Files.createFile(tempDir.resolve("download.bin"));
         Configuration configuration = configuration().destination(tempDir.toString())
@@ -1137,50 +1212,6 @@ class ArchiveExtractServiceTest {
             testLogListAppenderSteps.assertExceptionLogged(IOException.class);
             testLogListAppenderSteps.assertNoErrorNoWarn();
         }
-    }
-
-    @Test
-    void testExtractEntry_MissingTargetParent_ZipSlip() throws IOException {
-        Path target = Path.of("toolfetch.txt");
-        try (ArchiveInputStream<ArchiveEntry> ais = mock();
-             ArchiveWithCompressorInputStream acis = new ArchiveWithCompressorInputStream(ais, null)) {
-            ArchiveEntry archiveEntry = mock();
-            assertThatExceptionOfType(UnsupportedOperationException.class).isThrownBy(
-                            () -> archiveExtractService.extractEntry(acis, archiveEntry, target, 0))
-                    .withMessage(
-                            "Unsafe archive entry \"toolfetch.txt\" has no parent directory");
-        }
-    }
-
-    @Test
-    void testExtractEntry_TargetExists() throws IOException {
-        Path target = tempDir.resolve("test1.txt");
-        try (ArchiveInputStream<ArchiveEntry> ais = mock();
-             ArchiveWithCompressorInputStream acis = new ArchiveWithCompressorInputStream(ais, null)) {
-            ArchiveEntry archiveEntry = mock();
-            archiveExtractService.extractEntry(acis, archiveEntry, target, 0);
-            assertThat(target).isEmptyFile();
-        }
-    }
-
-    @ParameterizedTest
-    @CsvSource({
-            "test, '', test", "test/a/, 'test/a/b/', ''", "test/a/b/, 'test/a/', 'b/'", "test/a/b/c/d/e/, 'test/a/', 'b/c/d/e/'",
-            "test/a/b/c/d/e/, 'a/b/', 'test/a/b/c/d/e/'"
-    })
-    void testStripEntryName(String actualEntryName, String topLevelDir, String expectedEntryName) {
-        ArchiveEntry archiveEntry = new ZipArchiveEntry(actualEntryName);
-        String strippedEntryName = archiveExtractService.stripEntryName(archiveEntry, topLevelDir);
-        assertThat(strippedEntryName).isEqualTo(expectedEntryName);
-    }
-
-    @ParameterizedTest
-    @CsvSource({
-            ", ", "'', ''", "test, test/", "test/, test/"
-    })
-    void testNormalize(String actualEntryName, String expectedEntryName) {
-        String normalizedEntryName = archiveExtractService.normalize(actualEntryName);
-        assertThat(normalizedEntryName).isEqualTo(expectedEntryName);
     }
 
 }

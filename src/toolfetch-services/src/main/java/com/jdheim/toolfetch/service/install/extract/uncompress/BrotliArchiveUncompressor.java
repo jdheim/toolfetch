@@ -22,15 +22,15 @@ public class BrotliArchiveUncompressor extends AutoDetectArchiveUncompressor {
     }
 
     @Override
-    protected ImmutablePair<BufferedInputStream, CompressorInputStream> createCompressorInputStream(BufferedInputStream bis,
-            Path archivePath) throws CompressorException {
+    protected ImmutablePair<BufferedInputStream, CompressorInputStream> createCompressorInputStream(
+            BufferedInputStream bufferedInputStream, Path archivePath) throws CompressorException {
         try {
-            CompressorInputStream cis = compressorStreamFactory().createCompressorInputStream(CompressorStreamFactory.BROTLI,
-                    bis);
-            return ImmutablePair.of(new BufferedInputStream(cis), cis);
+            CompressorInputStream compressorStream = compressorStreamFactory().createCompressorInputStream(
+                    CompressorStreamFactory.BROTLI, bufferedInputStream);
+            return ImmutablePair.of(new BufferedInputStream(compressorStream), compressorStream);
         } catch (CompressorException e) {
-            if (e.getCause() instanceof CompressorException ce) {
-                throw ce;
+            if (e.getCause() instanceof CompressorException cause) {
+                throw cause;
             }
             throw e;
         }

@@ -26,15 +26,16 @@ public class Pack200ArchiveUncompressor extends AutoDetectArchiveUncompressor {
     }
 
     @Override
-    protected ImmutablePair<BufferedInputStream, CompressorInputStream> createCompressorInputStream(BufferedInputStream bis,
-            Path archivePath) throws IOException {
+    protected ImmutablePair<BufferedInputStream, CompressorInputStream> createCompressorInputStream(
+            BufferedInputStream bufferedInputStream, Path archivePath) throws IOException {
         if (isPack200(archivePath)) {
-            return ImmutablePair.of(getPack200InputStream(bis), null);
-        } else if (isPack200Gz(archivePath)) {
-            CompressorInputStream cis = compressorStreamFactory().createCompressorInputStream(bis);
-            return ImmutablePair.of(getPack200InputStream(new BufferedInputStream(cis)), cis);
+            return ImmutablePair.of(getPack200InputStream(bufferedInputStream), null);
         }
-        return ImmutablePair.of(bis, null);
+        if (isPack200Gz(archivePath)) {
+            CompressorInputStream compressorStream = compressorStreamFactory().createCompressorInputStream(bufferedInputStream);
+            return ImmutablePair.of(getPack200InputStream(new BufferedInputStream(compressorStream)), compressorStream);
+        }
+        return ImmutablePair.of(bufferedInputStream, null);
     }
 
     private boolean isPack200(Path archivePath) {
@@ -46,12 +47,12 @@ public class Pack200ArchiveUncompressor extends AutoDetectArchiveUncompressor {
     }
 
     /// See [The Pack200 package](https://commons.apache.org/proper/commons-compress/pack200.html).
-    /// The Pack200-API provided by the java class library is not streaming friendly as it wants to consume its input completely in a single operation.
+    /// The Pack200 API consumes its input completely in a single operation.
     /// Because of this Pack200CompressorInputStream's constructor will immediately unpack the stream,
     /// cache the results and provide an input stream to the cache.
     /// This means we cannot use [CompressorStreamFactory#detect(InputStream)]
-    private BufferedInputStream getPack200InputStream(BufferedInputStream current) throws IOException {
-        return new BufferedInputStream(new Pack200CompressorInputStream(current));
+    private BufferedInputStream getPack200InputStream(BufferedInputStream bufferedInputStream) throws IOException {
+        return new BufferedInputStream(new Pack200CompressorInputStream(bufferedInputStream));
     }
 
 }
