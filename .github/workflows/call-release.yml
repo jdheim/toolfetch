@@ -52,7 +52,7 @@ jobs:
       base64_subjects: ${{ steps.slsa.outputs.base64_subjects }}
     steps:
       - name: "Checkout"
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.source-ref }}
           persist-credentials: false
@@ -102,7 +102,7 @@ jobs:
           echo "base64_subjects=$(cat "build/toolfetch-native-image/target/jreleaser/checksums/checksums_sha256.txt" | base64 -w0)" >> "$GITHUB_OUTPUT"
 
       - name: "Upload JReleaser output"
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: jreleaser-release

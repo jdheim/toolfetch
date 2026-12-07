@@ -70,7 +70,7 @@ class ToolFetchVersionInfoProviderTest {
                         row -> assertThat(row).matches("ToolFetch %s by JDHeim.com".formatted(TOOLFETCH_VERSION_PATTERN)),
                         row -> assertThat(row).isEqualTo(separator),
                         row -> assertThat(row).matches("Build Time:\\s{5}" + ISO_8601_UTC_PATTERN),
-                        row -> assertThat(row).matches("Build Revision:\\s(%s|dev)".formatted(GIT_REVISION_PATTERN)),
+                        row -> assertThat(row).matches("Build Revision:\\s(%s|unknown)".formatted(GIT_REVISION_PATTERN)),
                         row -> assertThat(row).matches("Build GraalVM:\\s{2}%s \\(.* %s.*\\)".formatted(GRAALVM_VERSION_PATTERN,
                                 GRAALVM_VERSION_PATTERN)), row -> assertThat(row).isEqualTo(separator));
     }
@@ -117,9 +117,9 @@ class ToolFetchVersionInfoProviderTest {
         assertThat(versionLines).hasSize(7)
                 .satisfiesExactly(row -> assertThat(row).isEqualTo(separator),
                         row -> assertThat(row).matches("ToolFetch X.X.X-DEV by JDHeim.com"),
-                        row -> assertThat(row).isEqualTo(separator), row -> assertThat(row).matches("Build Time:\\s{5}-"),
-                        row -> assertThat(row).matches("Build Revision:\\sdev"),
-                        row -> assertThat(row).matches("Build GraalVM:\\s{2}-"), row -> assertThat(row).isEqualTo(separator));
+                        row -> assertThat(row).isEqualTo(separator), row -> assertThat(row).matches("Build Time:\\s{5}unknown"),
+                        row -> assertThat(row).matches("Build Revision:\\sunknown"),
+                        row -> assertThat(row).matches("Build GraalVM:\\s{2}unknown"), row -> assertThat(row).isEqualTo(separator));
     }
 
     private int getLongestLineLength(String[] versionLines) {

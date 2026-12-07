@@ -27,7 +27,7 @@ jobs:
           private-key: ${{ secrets.JDHEIM_ACTIONS_BOT_PRIVATE_KEY }}
 
       - name: "Checkout"
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           token: ${{ steps.jdheim-actions-bot-token.outputs.token }}
           ref: badges

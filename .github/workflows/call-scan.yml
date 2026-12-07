@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: "Checkout"
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -46,7 +46,7 @@ jobs:
         run: ./verify.sh --${MATRIX_SCAN_ID}
 
       - name: "Upload ${{ matrix.scan.name }} Report"
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && matrix.scan.id == 'spotbugs-scan' }}
         with:
           name: ${{ matrix.scan.id }}-report

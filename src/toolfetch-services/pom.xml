@@ -5,7 +5,7 @@
   -->
 <project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xmlns="http://maven.apache.org/POM/4.0.0"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
         <groupId>com.jdheim</groupId>
@@ -106,13 +106,6 @@
                             <goal>revision</goal>
                         </goals>
                     </execution>
-                    <execution>
-                        <id>validate-git-properties</id>
-                        <phase>initialize</phase>
-                        <goals>
-                            <goal>validateRevision</goal>
-                        </goals>
-                    </execution>
                 </executions>
                 <configuration>
                     <commitIdGenerationMode>full</commitIdGenerationMode>
@@ -121,26 +114,64 @@
                     <failOnNoGitDirectory>false</failOnNoGitDirectory>
                     <generateGitPropertiesFile>false</generateGitPropertiesFile>
                     <useNativeGit>true</useNativeGit>
-                    <validationProperties>
-                        <validationProperty>
-                            <name>git.commit.id.full</name>
-                            <!--suppress UnresolvedMavenProperty -->
-                            <value>${git.commit.id.full}</value>
-                            <shouldMatchTo><![CDATA[^[a-f0-9]{40}$]]></shouldMatchTo>
-                        </validationProperty>
-                        <validationProperty>
-                            <name>git.commit.time</name>
-                            <!--suppress UnresolvedMavenProperty -->
-                            <value>${git.commit.time}</value>
-                            <shouldMatchTo><![CDATA[^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$]]></shouldMatchTo>
-                        </validationProperty>
-                    </validationProperties>
                 </configuration>
             </plugin>
         </plugins>
     </build>
 
     <profiles>
+        <profile>
+            <id>no-git-repository</id>
+            <activation>
+                <file>
+                    <missing>${basedir}/../../.git</missing>
+                </file>
+            </activation>
+            <properties>
+                <git.commit.id.full>unknown</git.commit.id.full>
+            </properties>
+        </profile>
+        <profile>
+            <id>git-repository</id>
+            <activation>
+                <file>
+                    <exists>${basedir}/../../.git</exists>
+                </file>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>io.github.git-commit-id</groupId>
+                        <artifactId>git-commit-id-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>validate-git-properties</id>
+                                <phase>initialize</phase>
+                                <goals>
+                                    <goal>validateRevision</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                        <configuration>
+                            <validationProperties>
+                                <validationProperty>
+                                    <name>git.commit.id.full</name>
+                                    <!--suppress UnresolvedMavenProperty -->
+                                    <value>${git.commit.id.full}</value>
+                                    <shouldMatchTo><![CDATA[^[a-f0-9]{40}$]]></shouldMatchTo>
+                                </validationProperty>
+                                <validationProperty>
+                                    <name>git.commit.time</name>
+                                    <!--suppress UnresolvedMavenProperty -->
+                                    <value>${git.commit.time}</value>
+                                    <shouldMatchTo><![CDATA[^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$]]></shouldMatchTo>
+                                </validationProperty>
+                            </validationProperties>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
         <profile>
             <id>setup-graalvm</id>
             <build>

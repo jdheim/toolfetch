@@ -1,4 +1,5 @@
 name: "Prepare"
+description: "Set up the project version, JDK, Maven repository cache and optional tools (Syft, UPX)"
 
 inputs:
   maven-repo-cache-key:
@@ -98,7 +99,7 @@ runs:
         echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
     - name: "Setup JDK"
-      uses: actions/setup-java@v5
+      uses: actions/setup-java@v6
       with:
         java-version: ${{ env.JDK_VERSION }}
         distribution: temurin
@@ -110,7 +111,7 @@ runs:
 
     - name: "Cache Maven Repository"
       if: ${{ inputs.maven-repo-cache-restore-previous-date != 'true' }}
-      uses: actions/cache@v5
+      uses: actions/cache@v6
       with:
         path: ~/.m2/repository
         key: ${{ runner.os }}-${{ inputs.maven-repo-cache-key }}-${{ steps.get-date.outputs.current-date }}-${{ hashFiles('**/pom.xml') }}
@@ -118,7 +119,7 @@ runs:
 
     - name: "Cache Maven Repository (restore previous date allowed)"
       if: ${{ inputs.maven-repo-cache-restore-previous-date == 'true' }}
-      uses: actions/cache@v5
+      uses: actions/cache@v6
       with:
         path: ~/.m2/repository
         key: ${{ runner.os }}-${{ inputs.maven-repo-cache-key }}-${{ steps.get-date.outputs.current-date }}-${{ hashFiles('**/pom.xml') }}

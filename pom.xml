@@ -4,7 +4,8 @@
   ~ SPDX-License-Identifier: Apache-2.0
   -->
 <project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://maven.apache.org/POM/4.0.0"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd"
+         child.project.url.inherit.append.path="false">
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.jdheim</groupId>
@@ -13,6 +14,14 @@
     <packaging>pom</packaging>
 
     <name>ToolFetch</name>
+    <description>CLI for fetching and installing external tools from release URLs (e.g. GitHub releases) using a YAML configuration file</description>
+    <url>https://github.com/jdheim/toolfetch</url>
+    <inceptionYear>2026</inceptionYear>
+
+    <organization>
+        <name>JDHeim.com</name>
+        <url>https://github.com/jdheim</url>
+    </organization>
 
     <licenses>
         <license>
@@ -28,6 +37,19 @@
             <name>Marcin P.</name>
         </developer>
     </developers>
+
+    <scm child.scm.connection.inherit.append.path="false"
+         child.scm.developerConnection.inherit.append.path="false"
+         child.scm.url.inherit.append.path="false">
+        <connection>scm:git:https://github.com/jdheim/toolfetch.git</connection>
+        <developerConnection>scm:git:https://github.com/jdheim/toolfetch.git</developerConnection>
+        <url>https://github.com/jdheim/toolfetch</url>
+    </scm>
+
+    <issueManagement>
+        <system>GitHub</system>
+        <url>https://github.com/jdheim/toolfetch/issues</url>
+    </issueManagement>
 
     <properties>
         <!-- Project -->
@@ -95,11 +117,13 @@
         <maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
         <maven-dependency-plugin.version>3.11.0</maven-dependency-plugin.version>
+        <maven-deploy-plugin.version>3.2.0</maven-deploy-plugin.version>
         <maven-enforcer-plugin.version>3.7.0</maven-enforcer-plugin.version>
         <maven-failsafe-plugin.version>3.6.1</maven-failsafe-plugin.version>
         <maven-install-plugin.version>3.2.0</maven-install-plugin.version>
         <maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
         <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
+        <maven-site-plugin.version>3.22.0</maven-site-plugin.version>
         <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
         <native-maven-plugin.version>1.1.18</native-maven-plugin.version>
         <plexus-xml.version>4.2.0</plexus-xml.version>
@@ -222,6 +246,11 @@
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-deploy-plugin</artifactId>
+                    <version>${maven-deploy-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-enforcer-plugin</artifactId>
                     <version>${maven-enforcer-plugin.version}</version>
                 </plugin>
@@ -255,6 +284,11 @@
                     <configuration>
                         <propertiesEncoding>ISO-8859-1</propertiesEncoding>
                     </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-site-plugin</artifactId>
+                    <version>${maven-site-plugin.version}</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -351,6 +385,7 @@
                                 <requireJavaVersion>
                                     <version>${enforce-java.version}</version>
                                 </requireJavaVersion>
+                                <requirePluginVersions/>
                                 <banDuplicatePomDependencyVersions/>
                                 <dependencyConvergence/>
                                 <requireUpperBoundDeps/>

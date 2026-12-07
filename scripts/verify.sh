@@ -79,7 +79,7 @@ readOptions() {
 dependencyAnalyze() {
   step "Dependency Analyze"
   shift
-  summaryRun --start "^[[]ERROR\[]]" --end "^[[]ERROR[]] Re-run Maven" mvnw -ntp dependency:analyze -DfailOnWarning "$@"
+  summaryRun --start "^[[]ERROR[]]" --end "^[[]ERROR[]] Re-run Maven" mvnw -ntp dependency:analyze -DfailOnWarning "$@"
   exit "$?"
 }
 

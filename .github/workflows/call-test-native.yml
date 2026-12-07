@@ -39,7 +39,7 @@ jobs:
     runs-on: ${{ matrix.job.runner }}
     steps:
       - name: "Checkout"
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.source-ref }}
           persist-credentials: false
@@ -75,7 +75,7 @@ jobs:
         run: ./verify.sh --e2e-native
 
       - name: "Upload Test Reports"
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: e2e-tests-native-report-${{ matrix.job.platform }}

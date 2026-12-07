@@ -15,9 +15,9 @@ public enum ToolFetchInfo {
 
     TITLE("toolfetch.title", "ToolFetch"),
     VERSION("toolfetch.version", "X.X.X-DEV"),
-    BUILD_TIME("toolfetch.build.time", "-"),
-    BUILD_REVISION("toolfetch.build.revision", "dev"),
-    BUILD_GRAALVM("toolfetch.build.graalvm", "-");
+    BUILD_TIME("toolfetch.build.time", "unknown"),
+    BUILD_REVISION("toolfetch.build.revision", "unknown"),
+    BUILD_GRAALVM("toolfetch.build.graalvm", "unknown");
 
     private static final String VERSION_INFO_FILE_PATH = "/version-info.properties";
 
