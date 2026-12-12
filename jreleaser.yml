@@ -90,6 +90,7 @@ assemble:
           platform: 'linux-aarch_64'
       args:
         - '-H:+UnlockExperimentalVMOptions'
+        - '-march=compatibility'
         - '--enable-sbom=embed,cyclonedx,strict'
         - '--emit=build-report={{baseOutputDirectory}}/{{projectName}}-{{projectVersion}}-{{osPlatformReplaced}}-build-report.html'
       mainJar:
@@ -106,6 +107,7 @@ assemble:
           platform: 'linux-aarch_64'
       args:
         - '-H:+UnlockExperimentalVMOptions'
+        - '-march=compatibility'
         - '-H:+JDWP'
         - '--emit=build-report={{baseOutputDirectory}}/{{projectName}}-{{projectVersion}}-{{osPlatformReplaced}}-build-report.html'
       mainJar:

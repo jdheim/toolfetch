@@ -119,6 +119,7 @@
                             <imageName>${project.parent.artifactId}-${project.parent.version}-${graalvm.platform}</imageName>
                             <buildArgs>
                                 <buildArg>-H:+UnlockExperimentalVMOptions</buildArg>
+                                <buildArg>-march=compatibility</buildArg>
                                 <buildArg>--enable-sbom=embed,cyclonedx,strict</buildArg>
                                 <buildArg>--emit=build-report=${project.build.directory}/${project.parent.artifactId}-${project.parent.version}-${graalvm.platform}-build-report.html</buildArg>
                             </buildArgs>
