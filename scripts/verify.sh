@@ -193,7 +193,7 @@ nativeAgentMavenScan() {
 }
 
 processReachabilityMetadataJson() {
-  local reachabilityMetadataJsonPath tmp
+  local reachabilityMetadataJsonPath tmp exitCode=0
   reachabilityMetadataJsonPath="${PROJECT_DIR}/src/toolfetch-commands/src/main/resources/META-INF/native-image/com.jdheim/toolfetch-commands/reachability-metadata.json"
   tmp="$(mktemp)"
   jq '
@@ -206,6 +206,12 @@ processReachabilityMetadataJson() {
         "org/wiremock",
         "com/github/tomakehurst"
       ];
+    def sort_unique_array_by_json(array_path):
+      if (array_path | type) == "array" then
+        array_path |= unique_by(tojson)
+      else
+        .
+      end;
     if (.resources | type) == "array" then
       .resources |= map(
         (.glob // "") as $glob
@@ -234,7 +240,11 @@ processReachabilityMetadataJson() {
     else
       .
     end
-  ' "${reachabilityMetadataJsonPath}" > "${tmp}" && mv "${tmp}" "${reachabilityMetadataJsonPath}"
+    | sort_unique_array_by_json(.foreign.downcalls)
+    | sort_unique_array_by_json(.foreign.upcalls)
+  ' "${reachabilityMetadataJsonPath}" > "${tmp}" && cat "${tmp}" > "${reachabilityMetadataJsonPath}" || exitCode=$?
+  rm -f "${tmp}"
+  return "${exitCode}"
 }
 
 versionCheck() {

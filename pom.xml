@@ -81,7 +81,7 @@
             -javaagent:${org.mockito:mockito-core:jar}
         </mockitoArgLine>
         <nativeImageArgLine> <!-- @Patch Merge functionality to be implemented or replaced by native-agent-scan-with-maven -->
-            -agentlib:native-image-agent=access-filter-file=${maven.multiModuleProjectDirectory}/test/toolfetch-native-agent/src/main/resources/native-access-filter.json,config-merge-dir=${maven.multiModuleProjectDirectory}/test/toolfetch-native-agent/target/classes
+            -agentlib:native-image-agent=access-filter-file=${maven.multiModuleProjectDirectory}/test/toolfetch-native-agent/src/main/resources/native-access-filter.json,caller-filter-file=${maven.multiModuleProjectDirectory}/test/toolfetch-native-agent/src/main/resources/native-caller-filter.json,config-merge-dir=${maven.multiModuleProjectDirectory}/test/toolfetch-native-agent/target/classes
         </nativeImageArgLine>
 
         <!-- GraalVM JDK: also update in jreleaser.yml -->
