@@ -7,3 +7,7 @@
 # PROJECT
 target/
 GITHUB_STEP_SUMMARY.txt
+
+# AGENTS
+.claude/agents/mp-*
+.claude/skills/mp-*
