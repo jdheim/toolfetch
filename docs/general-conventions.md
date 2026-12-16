@@ -2,6 +2,16 @@
 
 - Preserve the copyright and SPDX headers; follow existing headers for new source files.
 
+## Documentation
+
+- Keep `README.md` in sync with `../jdheim-docs/docs/toolfetch/index.md`, the ToolFetch page of the documentation site: when you change one, make the
+  same change in the other. If `../jdheim-docs` is not cloned, do not clone it; tell the user which changes the page still needs. Leave
+  changes there uncommitted: the user commits and pushes them when the version is released.
+- The site is built with [Zensical](https://zensical.org), so write that page in its Markdown flavor instead of copying GitHub syntax. For example, use
+  `!!! note` with content indented by 4 spaces instead of `> [!NOTE]`, indent content nested in lists by at least 4 spaces, and use full GitHub URLs
+  instead of links relative to this repository. Follow the existing page and the extensions enabled in `../jdheim-docs/zensical.toml`.
+- Badges, Support and License belong only in `README.md`.
+
 ## Java
 
 - Use explicit Java types; do not use `var`. The exception to this rule is `var` followed by unnamed variable: `_`

@@ -14,7 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.helpers.MessageFormatter;
 
-/// Facade over an SLF4J [org.slf4j.Logger] that resolves
+/// Facade over an SLF4J [Logger] that resolves
 /// log messages from the ToolFetch resource bundle.
 public final class ToolFetchLogger {
 

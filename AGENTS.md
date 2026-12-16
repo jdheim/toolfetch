@@ -47,5 +47,5 @@ It is designed for:
 
 Read the relevant file before you start the task and follow it:
 
-- `docs/general-conventions.md` before writing or changing any code, including tests.
+- `docs/general-conventions.md` before writing or changing any code, including tests, or `README.md`.
 - `docs/testing-conventions.md` before writing or changing tests.

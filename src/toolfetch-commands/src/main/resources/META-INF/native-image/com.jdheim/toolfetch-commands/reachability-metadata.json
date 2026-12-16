@@ -43,19 +43,9 @@
       "type": "ch.qos.logback.core.FileAppender",
       "methods": [
         {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
           "name": "setAppend",
           "parameterTypes": [
             "boolean"
-          ]
-        },
-        {
-          "name": "setFile",
-          "parameterTypes": [
-            "java.lang.String"
           ]
         }
       ]
@@ -194,6 +184,9 @@
           "name": "helpRequested"
         },
         {
+          "name": "logDirectory"
+        },
+        {
           "name": "selection"
         }
       ],
@@ -223,6 +216,24 @@
     },
     {
       "type": "com.jdheim.toolfetch.logging.ToolFetchLogger"
+    },
+    {
+      "type": "com.jdheim.toolfetch.logging.appender.LogDirectory",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.jdheim.toolfetch.logging.appender.OptionalFileAppender",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
     },
     {
       "type": "com.jdheim.toolfetch.logging.pattern.JansiLogLevelConverter",
@@ -691,6 +702,9 @@
       "glob": "META-INF/services/java.nio.charset.spi.CharsetProvider"
     },
     {
+      "glob": "META-INF/services/java.nio.file.spi.FileSystemProvider"
+    },
+    {
       "glob": "META-INF/services/java.time.zone.ZoneRulesProvider"
     },
     {
@@ -1043,6 +1057,14 @@
       "glob": "sun/text/resources/LineBreakIteratorData"
     },
     {
+      "module": "java.logging",
+      "glob": "sun/util/logging/resources/logging_en.properties"
+    },
+    {
+      "module": "java.logging",
+      "glob": "sun/util/logging/resources/logging_en_US.properties"
+    },
+    {
       "module": "jdk.jfr",
       "glob": "jdk/jfr/internal/types/metadata.bin"
     },
@@ -1057,6 +1079,9 @@
     },
     {
       "bundle": "jsv-messages"
+    },
+    {
+      "bundle": "sun.util.logging.resources.logging"
     }
   ],
   "foreign": {

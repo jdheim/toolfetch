@@ -8,6 +8,7 @@ package com.jdheim.toolfetch.command;
 import com.jdheim.toolfetch.command.execution.CompositeStrategy;
 import com.jdheim.toolfetch.command.execution.DebugStrategy;
 import com.jdheim.toolfetch.command.execution.ExecutionExceptionHandler;
+import com.jdheim.toolfetch.command.execution.LogDirectoryStrategy;
 import com.jdheim.toolfetch.command.execution.ValidateStrategy;
 import com.jdheim.toolfetch.command.info.ToolFetchVersionInfoProvider;
 import com.jdheim.toolfetch.command.subcommand.Install;
@@ -34,6 +35,7 @@ public final class ToolFetch {
 
     public static CommandLine commandLine() {
         CompositeStrategy compositeStrategy = new CompositeStrategy(new ValidateStrategy(),
+                new LogDirectoryStrategy(),
                 parseResult -> new DebugStrategy().execute(parseResult),
                 new CommandLine.RunLast());
         return new CommandLine(new ToolFetch()).setExecutionStrategy(compositeStrategy)

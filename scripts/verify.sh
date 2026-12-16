@@ -237,6 +237,7 @@ processReachabilityMetadataJson() {
             .
           end
       )
+      | .resources |= reduce .[] as $resource ([]; if any(.[]; . == $resource) then . else . + [$resource] end)
     else
       .
     end

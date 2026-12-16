@@ -17,8 +17,7 @@
         </encoder>
     </appender>
 
-    <appender name="FILE" class="ch.qos.logback.core.FileAppender">
-        <file>${user.home}/.toolfetch/toolfetch.log</file>
+    <appender name="FILE" class="com.jdheim.toolfetch.logging.appender.OptionalFileAppender">
         <append>false</append>
         <encoder>
             <pattern>%date{yyyy-MM-dd HH:mm:ss.SSS} %-7toolFetchPlainLogLevel [%logger{50}] %toolFetchPlainLogMessage%n</pattern>

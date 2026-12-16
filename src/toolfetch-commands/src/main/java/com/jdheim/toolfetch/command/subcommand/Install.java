@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.stream.Collectors;
 import com.jdheim.toolfetch.command.convert.PathTrimConverter;
+import com.jdheim.toolfetch.command.execution.LogDirectoryStrategy;
 import com.jdheim.toolfetch.command.execution.option.ConfigPathDefaultValueProvider;
 import com.jdheim.toolfetch.logging.ToolFetchLogger;
 import com.jdheim.toolfetch.model.Configuration;
@@ -44,6 +45,13 @@ public final class Install implements Callable<Integer> {
             "Path to a YAML configuration file", "Autodetected as toolfetch.yaml or toolfetch.yml in the current directory"
     }, converter = PathTrimConverter.class)
     private Path configPath;
+
+    /// Read by [LogDirectoryStrategy] from the parse result
+    @SuppressWarnings("UnusedVariable")
+    @CommandLine.Option(names = "--log-dir", paramLabel = "<folder>", description = {
+            "Folder for the log file toolfetch.log", "Defaults to .toolfetch in your home directory"
+    }, converter = PathTrimConverter.class)
+    private @Nullable Path logDirectory;
 
     @CommandLine.ArgGroup(exclusive = true, multiplicity = "0..1")
     private @Nullable ToolSelection selection;

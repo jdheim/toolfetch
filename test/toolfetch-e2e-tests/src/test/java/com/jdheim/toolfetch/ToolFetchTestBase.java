@@ -24,10 +24,13 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import picocli.CommandLine;
 
 public class ToolFetchTestBase {
+
+    static final String LOG_DIRECTORY_PROPERTY = "toolfetch.log.dir";
 
     static final boolean IS_DEBUG_NATIVE_MODE_ENABLED = Boolean.getBoolean("native-debug");
 
@@ -48,6 +51,11 @@ public class ToolFetchTestBase {
 
     @RegisterExtension
     final TestLogListAppenderSteps testLogListAppenderSteps = new TestLogListAppenderSteps();
+
+    @AfterEach
+    void clearLogDirectory() {
+        System.clearProperty(LOG_DIRECTORY_PROPERTY);
+    }
 
     ExecResult execute(String... args) throws IOException, InterruptedException {
         if (IS_FORCE_NATIVE_MODE_ENABLED) {
