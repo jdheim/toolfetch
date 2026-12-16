@@ -127,6 +127,12 @@ runs:
           ${{ runner.os }}-${{ inputs.maven-repo-cache-key }}-${{ steps.get-date.outputs.current-date }}-
           ${{ runner.os }}-${{ inputs.maven-repo-cache-key }}-
 
+    - name: "Cache Maven Wrapper"
+      uses: actions/cache@v6
+      with:
+        path: ~/.m2/wrapper/dists
+        key: ${{ runner.os }}-maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+
     - name: "Set Project Version in JReleaser"
       if: ${{ inputs.release-type != 'SNAPSHOT' }}
       uses: mikefarah/yq@v4

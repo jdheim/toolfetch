@@ -38,6 +38,12 @@ jobs:
           token: ${{ steps.jdheim-actions-bot-token.outputs.token }}
           ref: ${{ github.ref_name }}
 
+      - name: "Cache Maven Wrapper"
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/wrapper/dists
+          key: ${{ runner.os }}-maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+
       - name: "Bump Project Version"
         env:
           PROJECT_VERSION: ${{ inputs.project-version }}
