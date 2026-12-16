@@ -8,7 +8,7 @@ package com.jdheim.toolfetch.command.execution.option;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Optional;
+import java.util.Locale;
 import com.jdheim.toolfetch.logging.ToolFetchLogger;
 import org.apache.commons.lang3.StringUtils;
 import picocli.CommandLine;
@@ -42,12 +42,8 @@ public enum ConfigPathValidationRule {
     HAS_YAML_EXTENSION("exception.config-path.not-yaml") {
         @Override
         protected boolean validate(Path configPath) {
-            return Optional.of(configPath)
-                    .map(Path::getFileName)
-                    .map(Path::toString)
-                    .map(String::toLowerCase)
-                    .filter(fileName -> fileName.endsWith(".yaml") || fileName.endsWith(".yml"))
-                    .isPresent();
+            String path = configPath.toString().toLowerCase(Locale.ROOT);
+            return path.endsWith(".yaml") || path.endsWith(".yml");
         }
     },
     HAS_MAX_SIZE("exception.config-path.too-large") {

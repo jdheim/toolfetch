@@ -84,17 +84,13 @@ class WebDownloadServiceTest {
         }
         stubWireMockToServeZip(mockUrl);
 
-        Optional<Path> path = webDownloadService.download(configuration, tool);
+        Path path = webDownloadService.download(configuration, tool);
 
         assertThat(getAllServeEvents()).hasSize(1);
         verify(1, getRequestedFor(urlEqualTo(mockUrl)));
-        assertThat(path).isPresent()
-                .hasValueSatisfying(
-                        actualPath -> assertThat(actualPath).isEqualTo(tempDir.resolve(tool.id()).resolve("toolfetch.zip"))
-                                .exists()
-                                .isRegularFile());
+        Path parentPath = tempDir.resolve(tool.id());
+        assertThat(path).isEqualTo(parentPath.resolve("toolfetch.zip")).isRegularFile();
         testLogListAppenderSteps.assertAnyMatch(LogMarker.STEP.toString(), "=== Installing " + tool.id() + " ===");
-        Path parentPath = path.get().getParent();
         testLogListAppenderSteps.assertAnyMatch(LogLevel.INFO.toString(), "Creating " + parentPath);
         testLogListAppenderSteps.assertAnyMatch(LogLevel.INFO.toString(),
                 "Downloading %s to %s".formatted(expectedUrl, parentPath));
@@ -108,10 +104,10 @@ class WebDownloadServiceTest {
         Tool tool = configuration.tools().getFirst();
         stubWireMockToServeZip(mockUrl);
 
-        Optional<Path> path = webDownloadService.download(configuration, tool);
+        Path path = webDownloadService.download(configuration, tool);
 
         assertThat(getAllServeEvents()).isEmpty();
-        assertThat(path).isEmpty();
+        assertThat(path).isNull();
         assertThat(tempDir.resolve(tool.id())).doesNotExist();
         testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(), "Unsupported URL scheme. Use http or https");
         testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(), "Cannot determine the download URL. Skipping tool: " + tool.id());
@@ -125,10 +121,10 @@ class WebDownloadServiceTest {
         mockUrl = mockUrl.replace("${version}", "1.0.0");
         stubWireMockToServeZip(mockUrl);
 
-        Optional<Path> path = webDownloadService.download(configuration, tool);
+        Path path = webDownloadService.download(configuration, tool);
 
         assertThat(getAllServeEvents()).isEmpty();
-        assertThat(path).isEmpty();
+        assertThat(path).isNull();
         assertThat(tempDir.resolve(tool.id())).doesNotExist();
         testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(), "Tool URL contains ${version}, but no version is configured. Set the version for this tool");
         testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(), "Cannot determine the download URL. Skipping tool: " + tool.id());
@@ -141,11 +137,11 @@ class WebDownloadServiceTest {
         Tool tool = configuration.tools().getFirst();
         stubWireMockToServe404Response(mockUrl);
 
-        Optional<Path> path = webDownloadService.download(configuration, tool);
+        Path path = webDownloadService.download(configuration, tool);
 
         assertThat(getAllServeEvents()).hasSize(1);
         verify(1, getRequestedFor(urlEqualTo(mockUrl)));
-        assertThat(path).isEmpty();
+        assertThat(path).isNull();
         assertThat(tempDir.resolve(tool.id())).doesNotExist();
         testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(),
                 "Download failed: server returned HTTP 404 response. Skipping tool: " + tool.id());
@@ -158,11 +154,11 @@ class WebDownloadServiceTest {
         Tool tool = configuration.tools().getFirst();
         stubWireMockToServeZip(mockUrl, "attachment");
 
-        Optional<Path> path = webDownloadService.download(configuration, tool);
+        Path path = webDownloadService.download(configuration, tool);
 
         assertThat(getAllServeEvents()).hasSize(1);
         verify(1, getRequestedFor(urlEqualTo(mockUrl)));
-        assertThat(path).isEmpty();
+        assertThat(path).isNull();
         assertThat(tempDir.resolve(tool.id())).doesNotExist();
         testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(),
                 "Cannot determine the archive name. Skipping tool: " + tool.id());
@@ -177,11 +173,11 @@ class WebDownloadServiceTest {
         webDownloadService = spy(webDownloadService);
         doThrow(new IOException("I/O error occurred")).when(webDownloadService).createDirectories(configuration, tool);
 
-        Optional<Path> path = webDownloadService.download(configuration, tool);
+        Path path = webDownloadService.download(configuration, tool);
 
         assertThat(getAllServeEvents()).hasSize(1);
         verify(1, getRequestedFor(urlEqualTo(mockUrl)));
-        assertThat(path).isEmpty();
+        assertThat(path).isNull();
         assertThat(tempDir.resolve(tool.id())).doesNotExist();
         testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(),
                 "Download failed: \"java.io.IOException: I/O error occurred\". Skipping tool: " + tool.id());
@@ -203,14 +199,14 @@ class WebDownloadServiceTest {
                 Optional.of("attachment; filename=toolfetch.zip"));
         when(mockHttpResponse.body()).thenReturn(new IOExceptionInputStream());
 
-        Optional<Path> path;
+        Path path;
         try (MockedStatic<ToolFetchHttpClient> toolfetchHttpClient = mockStatic()) {
             toolfetchHttpClient.when(() -> ToolFetchHttpClient.getInstance(any(Configuration.class))).thenReturn(mockHttpClient);
             path = webDownloadService.download(configuration, tool);
         }
 
         assertThat(getAllServeEvents()).isEmpty();
-        assertThat(path).isEmpty();
+        assertThat(path).isNull();
         assertThat(tempDir.resolve(tool.id())).doesNotExist();
         testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(),
                 "Download failed: \"java.io.IOException: Boom\". Skipping tool: " + tool.id());
@@ -226,14 +222,14 @@ class WebDownloadServiceTest {
         HttpClient mockHttpClient = mock();
         when(mockHttpClient.send(any(), any())).thenThrow(new InterruptedException("Interrupted error occurred"));
 
-        Optional<Path> path;
+        Path path;
         try (MockedStatic<ToolFetchHttpClient> toolfetchHttpClient = mockStatic()) {
             toolfetchHttpClient.when(() -> ToolFetchHttpClient.getInstance(any(Configuration.class))).thenReturn(mockHttpClient);
             path = webDownloadService.download(configuration, tool);
         }
 
         assertThat(getAllServeEvents()).isEmpty();
-        assertThat(path).isEmpty();
+        assertThat(path).isNull();
         assertThat(tempDir.resolve(tool.id())).doesNotExist();
         testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(),
                 "Download failed: \"java.lang.InterruptedException: Interrupted error occurred\". Skipping tool: "

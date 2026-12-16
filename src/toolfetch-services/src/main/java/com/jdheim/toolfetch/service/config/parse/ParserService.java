@@ -6,10 +6,10 @@
 package com.jdheim.toolfetch.service.config.parse;
 
 import java.nio.file.Path;
-import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 public interface ParserService {
 
-    Optional<Object> parse(Path configPath);
+    @Nullable Object parse(Path configPath);
 
 }

@@ -6,12 +6,10 @@
 package com.jdheim.toolfetch.service.install.resolve;
 
 import java.io.InputStream;
-import java.net.URI;
 import java.net.URLDecoder;
 import java.net.http.HttpResponse;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
-import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import com.jdheim.toolfetch.logging.ToolFetchLogger;
@@ -64,21 +62,23 @@ public class ArchiveNameResolver implements FileNameResolver {
     String resolveFromFilenameRfc5987Pattern(String contentDisposition) {
         Matcher matcher = FILENAME_RFC5987_PATTERN.matcher(contentDisposition);
         if (matcher.find()) {
-            String charsetName = Optional.ofNullable(matcher.group(1))
-                    .filter(StringUtils::isNotEmpty)
-                    .map(String::trim)
-                    .orElse(StandardCharsets.UTF_8.name());
-            Charset charset;
-            if (Charset.isSupported(charsetName)) {
-                charset = Charset.forName(charsetName);
-            } else {
-                LOGGER.log("archive-name.header-unsupported-charset", CONTENT_DISPOSITION_HEADER, charsetName);
-                charset = StandardCharsets.UTF_8;
-            }
+            Charset charset = resolveCharset(matcher.group(1).trim());
             String filename = escapePlusBeforeUrlDecode(matcher.group(3).trim());
             return URLDecoder.decode(filename, charset);
         }
         return StringUtils.EMPTY;
+    }
+
+    private Charset resolveCharset(String charsetName) {
+        if (charsetName.isEmpty()) {
+            return StandardCharsets.UTF_8;
+        }
+        Charset charset = Charset.forName(charsetName, null);
+        if (charset == null) {
+            LOGGER.log("archive-name.header-unsupported-charset", CONTENT_DISPOSITION_HEADER, charsetName);
+            return StandardCharsets.UTF_8;
+        }
+        return charset;
     }
 
     String resolveFromFilenamePattern(String contentDisposition) {
@@ -91,13 +91,12 @@ public class ArchiveNameResolver implements FileNameResolver {
     }
 
     String resolveFromUri(HttpResponse<InputStream> httpResponse) {
-        return Optional.ofNullable(httpResponse.uri())
-                .map(URI::getRawPath).filter(path -> !path.endsWith(CharacterConstants.SLASH))
-                .map(path -> path.substring(path.lastIndexOf('/') + 1))
-                .map(String::trim)
-                .map(ArchiveNameResolver::escapePlusBeforeUrlDecode)
-                .map(fileName -> URLDecoder.decode(fileName, StandardCharsets.UTF_8))
-                .orElse(StringUtils.EMPTY);
+        String path = httpResponse.uri().getRawPath();
+        if (path == null || path.endsWith(CharacterConstants.SLASH)) {
+            return StringUtils.EMPTY;
+        }
+        String fileName = path.substring(path.lastIndexOf('/') + 1).trim();
+        return URLDecoder.decode(escapePlusBeforeUrlDecode(fileName), StandardCharsets.UTF_8);
     }
 
 }

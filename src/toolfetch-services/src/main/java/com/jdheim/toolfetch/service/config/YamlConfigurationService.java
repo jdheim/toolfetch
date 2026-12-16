@@ -6,12 +6,12 @@
 package com.jdheim.toolfetch.service.config;
 
 import java.nio.file.Path;
-import java.util.Optional;
 import com.jdheim.toolfetch.model.Configuration;
 import com.jdheim.toolfetch.service.config.parse.ParserService;
 import com.jdheim.toolfetch.service.config.parse.YamlParserService;
 import com.jdheim.toolfetch.service.config.validation.JsonSchemaValidationService;
 import com.jdheim.toolfetch.service.config.validation.ValidationService;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.ObjectMapper;
 
 public class YamlConfigurationService implements ConfigurationService {
@@ -28,11 +28,11 @@ public class YamlConfigurationService implements ConfigurationService {
     }
 
     @Override
-    public Optional<Configuration> parse(Path configPath) {
-        return parserService.parse(configPath).filter(validationService::validateJsonSchema).map(this::toConfiguration);
-    }
-
-    private Configuration toConfiguration(Object rawConfiguration) {
+    public @Nullable Configuration parse(Path configPath) {
+        Object rawConfiguration = parserService.parse(configPath);
+        if (rawConfiguration == null || !validationService.validateJsonSchema(rawConfiguration)) {
+            return null;
+        }
         return MAPPER.convertValue(rawConfiguration, Configuration.class);
     }
 

@@ -6,12 +6,12 @@
 package com.jdheim.toolfetch.service.install.download;
 
 import java.nio.file.Path;
-import java.util.Optional;
 import com.jdheim.toolfetch.model.Configuration;
 import com.jdheim.toolfetch.model.tool.Tool;
+import org.jspecify.annotations.Nullable;
 
 public interface DownloadService {
 
-    Optional<Path> download(Configuration configuration, Tool tool);
+    @Nullable Path download(Configuration configuration, Tool tool);
 
 }

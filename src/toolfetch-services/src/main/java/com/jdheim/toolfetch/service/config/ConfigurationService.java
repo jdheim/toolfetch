@@ -6,11 +6,11 @@
 package com.jdheim.toolfetch.service.config;
 
 import java.nio.file.Path;
-import java.util.Optional;
 import com.jdheim.toolfetch.model.Configuration;
+import org.jspecify.annotations.Nullable;
 
 public interface ConfigurationService {
 
-    Optional<Configuration> parse(Path configPath);
+    @Nullable Configuration parse(Path configPath);
 
 }

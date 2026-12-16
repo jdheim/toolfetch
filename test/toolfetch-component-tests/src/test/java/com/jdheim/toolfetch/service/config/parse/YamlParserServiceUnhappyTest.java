@@ -22,8 +22,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
-/// Component Tests for [YamlParserService#validateConfig(Object)]
+/// Component Tests for [YamlParserService]
 class YamlParserServiceUnhappyTest {
 
     YamlParserService parserService;
@@ -34,9 +35,12 @@ class YamlParserServiceUnhappyTest {
     @TempDir
     Path tempDir;
 
+    private static final String NOT_MAP_MESSAGE =
+            "YAML configuration must use 'key: value' entries, such as 'destination: /path/to/tools'";
+
     static Stream<Arguments> validateConfigTestCases() {
         return Stream.of(Arguments.of(true, Map.of("testKey", "testValue"), null),
-                Arguments.of(false, "Not a Map", "YAML configuration must use 'key: value' entries, such as 'destination: /path/to/tools'"));
+                Arguments.of(false, "Not a Map", NOT_MAP_MESSAGE));
     }
 
     @BeforeEach
@@ -47,19 +51,25 @@ class YamlParserServiceUnhappyTest {
     @Test
     void testParseLogsExceptionAtDebugLevel() {
         Path toolfetchConfigPath = tempDir.resolve("missing.yaml");
-        assertThat(parserService.parse(toolfetchConfigPath)).isEmpty();
+        assertThat(parserService.parse(toolfetchConfigPath)).isNull();
         testLogListAppenderSteps.assertAnyMatch(LogLevel.ERROR.toString(),
                 "Cannot parse YAML configuration: \"java.nio.file.NoSuchFileException: %s\"".formatted(toolfetchConfigPath));
         testLogListAppenderSteps.assertExceptionLogged(NoSuchFileException.class);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "# Only a comment"})
+    void testParseEmptyConfigLogsOnlyEmpty(String content) throws IOException {
+        Path toolfetchConfigPath = Files.writeString(tempDir.resolve("toolfetch.yaml"), content);
+        assertThat(parserService.parse(toolfetchConfigPath)).isNull();
+        assertThat(testLogListAppenderSteps.messages()).containsExactly("YAML configuration is empty. Add configuration settings");
+    }
+
     @Test
-    void testLogIfNull() throws IOException {
-        Path toolfetchConfigPath = tempDir.resolve("toolfetch.yaml");
-        Files.createFile(toolfetchConfigPath);
-        parserService.parse(toolfetchConfigPath);
-        testLogListAppenderSteps.assertAnyMatch(LogLevel.ERROR.toString(),
-                "YAML configuration is empty. Add configuration settings");
+    void testParseNotMapLogsOnlyNotMap() throws IOException {
+        Path toolfetchConfigPath = Files.writeString(tempDir.resolve("toolfetch.yaml"), "- toolfetch");
+        assertThat(parserService.parse(toolfetchConfigPath)).isNull();
+        assertThat(testLogListAppenderSteps.messages()).containsExactly(NOT_MAP_MESSAGE);
     }
 
     @ParameterizedTest

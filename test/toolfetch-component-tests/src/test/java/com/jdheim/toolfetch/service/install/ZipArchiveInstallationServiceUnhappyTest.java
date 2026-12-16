@@ -8,6 +8,7 @@ package com.jdheim.toolfetch.service.install;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
+import static com.jdheim.toolfetch.builder.TestChecksumsBuilder.checksums;
 import static com.jdheim.toolfetch.builder.TestConfigurationBuilder.configuration;
 import static com.jdheim.toolfetch.builder.TestToolBuilder.tool;
 import static com.jdheim.toolfetch.step.archive.ArchiveSteps.addZipEntryDir;
@@ -309,6 +310,40 @@ class ZipArchiveInstallationServiceUnhappyTest extends TestCommonArchiveInstalla
         testLogListAppenderSteps.assertNoMatch(LogLevel.INFO.toString(), "Removing " + backupPath);
         testLogListAppenderSteps.assertNoMatch(LogLevel.INFO.toString(),
                 "Restoring %s to %s".formatted(backupPath, destinationPath));
+    }
+
+    @Test
+    void testInstall_ChecksumMismatch(WireMockRuntimeInfo wmRuntimeInfo) {
+        String id = "toolfetch";
+        String mockUrl = "/download/%s.zip".formatted(id);
+        Configuration configuration = configuration().destination(tempDir.toString())
+                .addTool(tool().id(id).url(wmRuntimeInfo.getHttpBaseUrl() + mockUrl).checksums(checksums().sha256("0".repeat(64))))
+                .build();
+        stubWireMockToServeZip(mockUrl);
+        installationService = new ArchiveInstallationService();
+
+        installationService.install(configuration);
+
+        testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(), "Checksum verification failed. Skipping tool: " + id);
+        testLogListAppenderSteps.assertNoMatch(LogLevel.INFO.toString(), "Extracting ");
+    }
+
+    @Test
+    void testInstall_DownloadFailureDoesNotStopNextTool(WireMockRuntimeInfo wmRuntimeInfo) {
+        String failingMockUrl = "/download/failing.zip";
+        String mockUrl = "/download/toolfetch.zip";
+        Configuration configuration = configuration().destination(tempDir.toString())
+                .addTools(tool().id("failing").url(wmRuntimeInfo.getHttpBaseUrl() + failingMockUrl),
+                        tool().id("toolfetch").url(wmRuntimeInfo.getHttpBaseUrl() + mockUrl))
+                .build();
+        stubWireMockToServe404Response(failingMockUrl);
+        stubWireMockToServeZip(mockUrl);
+        installationService = new ArchiveInstallationService();
+
+        installationService.install(configuration);
+
+        assertThat(tempDir.resolve("failing")).doesNotExist();
+        assertThat(tempDir.resolve("toolfetch/test1.txt")).isRegularFile().hasContent("Install Test 1");
     }
 
     @ParameterizedTest

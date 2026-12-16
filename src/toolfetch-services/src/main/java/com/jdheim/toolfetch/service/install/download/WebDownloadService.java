@@ -18,7 +18,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
-import java.util.Optional;
 import com.jdheim.toolfetch.logging.ToolFetchLogger;
 import com.jdheim.toolfetch.model.Configuration;
 import com.jdheim.toolfetch.model.http.Http;
@@ -33,6 +32,7 @@ import com.jdheim.toolfetch.service.install.resolve.UriTransformer;
 import com.jdheim.toolfetch.service.log.LogHelper;
 import com.jdheim.toolfetch.service.util.PathHelper;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 
 public class WebDownloadService implements DownloadService {
 
@@ -55,12 +55,12 @@ public class WebDownloadService implements DownloadService {
     }
 
     @Override
-    public Optional<Path> download(Configuration configuration, Tool tool) {
+    public @Nullable Path download(Configuration configuration, Tool tool) {
         LOGGER.log("download.install-tool", tool.id());
         URI toolUri = uriTransformer.transform(tool);
         if (toolUri == null) {
             LOGGER.log("download.uri-not-resolved", tool.id());
-            return Optional.empty();
+            return null;
         }
         Path destinationPath = destinationResolver.resolve(configuration, tool);
         boolean isUpdateMode = Files.exists(destinationPath);
@@ -72,28 +72,28 @@ public class WebDownloadService implements DownloadService {
             }
             logException(e, tool);
             cleanup(configuration, tool, isUpdateMode);
-            return Optional.empty();
+            return null;
         }
     }
 
-    private Optional<Path> download(Configuration configuration, Tool tool, URI toolUri) throws IOException,
+    private @Nullable Path download(Configuration configuration, Tool tool, URI toolUri) throws IOException,
             InterruptedException {
         HttpResponse<InputStream> httpResponse = ToolFetchHttpClient.getInstance(configuration)
                 .send(buildHttpRequest(configuration, toolUri), HttpResponse.BodyHandlers.ofInputStream());
         int statusCode = httpResponse.statusCode();
         if (isNotOK(statusCode)) {
             LOGGER.log("download.response-failed", statusCode, tool.id());
-            return Optional.empty();
+            return null;
         }
         String archiveName = fileNameResolver.resolve(httpResponse);
         if (StringUtils.isEmpty(archiveName)) {
             LOGGER.log("download.archive-name-failed", tool.id());
-            return Optional.empty();
+            return null;
         }
         Path destinationPath = createDirectories(configuration, tool);
         Path archivePath = destinationPath.resolve(archiveName);
         downloadFromResponseBody(httpResponse, toolUri, archivePath);
-        return Optional.of(archivePath);
+        return archivePath;
     }
 
     private HttpRequest buildHttpRequest(Configuration configuration, URI toolUri) {

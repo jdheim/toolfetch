@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /// Component Tests for [ArchiveNameResolver]
 class ArchiveNameResolverTest {
@@ -61,7 +62,7 @@ class ArchiveNameResolverTest {
             "attachment; filename=\"tool fetch.zip\", 'tool fetch.zip'",
             "attachment; filename* = UTF-8''toolfetch.zip, toolfetch.zip",
             "attachment; filename*=UTF-8''toolfetch.zip, toolfetch.zip",
-            "attachment; filename*=UTFF-8''toolfetch.zip, toolfetch.zip",
+            "attachment; filename*=  ISO-8859-1 ''caf%E9.zip, café.zip",
             "attachment; filename*=utf-8''toolfetch.zip, toolfetch.zip",
             "attachment; filename*=UTF-8''tool%20fetch.zip, 'tool fetch.zip'",
             "attachment; filename*=UTF-8'en'toolfetch.zip, toolfetch.zip",
@@ -100,11 +101,31 @@ class ArchiveNameResolverTest {
                 && StringUtils.isEmpty(expectedName))) {
             verify(archiveNameResolver).resolveFromUri(any());
         }
-        if (contentDisposition.contains("UTFF-8")) {
-            testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(),
-                    "%s header uses an unsupported character encoding: %s. Falling back to UTF-8".formatted(CONTENT_DISPOSITION_HEADER,
-                            "UTFF-8"));
-        }
+        testLogListAppenderSteps.assertNoErrorNoWarn();
+    }
+
+    @Test
+    void testResolveFromHeader_BlankCharset() {
+        HttpResponse<InputStream> httpResponse = mockHttpResponse("attachment; filename*=  ''%C5%BC%C3%B3%C5%82%C4%87.zip");
+
+        String actualName = archiveNameResolver.resolve(httpResponse);
+
+        assertThat(actualName).isEqualTo("żółć.zip");
+        testLogListAppenderSteps.assertNoErrorNoWarn();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"UTFF-8", "UTF 8"})
+    void testResolveFromHeader_UnsupportedCharset(String charsetName) {
+        HttpResponse<InputStream> httpResponse = mockHttpResponse(
+                "attachment; filename*=" + charsetName + "''%C5%BC%C3%B3%C5%82%C4%87.zip");
+
+        String actualName = archiveNameResolver.resolve(httpResponse);
+
+        assertThat(actualName).isEqualTo("żółć.zip");
+        testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(),
+                "%s header uses an unsupported character encoding: %s. Falling back to UTF-8".formatted(CONTENT_DISPOSITION_HEADER,
+                        charsetName));
     }
 
     @Test
@@ -125,7 +146,7 @@ class ArchiveNameResolverTest {
 
     @ParameterizedTest
     @CsvSource({
-            "http://localhost, ''", "http://localhost/, ''", "http://localhost/download/, ''",
+            "mailto:user@localhost, ''", "http://localhost, ''", "http://localhost/, ''", "http://localhost/download/, ''",
             "http://localhost/download/toolfetch.zip, toolfetch.zip",
             "http://localhost/download/v1/tool%20fetch.zip, 'tool fetch.zip'",
             "http://localhost/download/v2/this%20is%20tool%20fetch.zip?token=abc123&user=dev, 'this is tool fetch.zip'",
@@ -149,7 +170,7 @@ class ArchiveNameResolverTest {
 
     @ParameterizedTest
     @CsvSource({
-            "http://localhost, ''", "http://localhost/, ''", "http://localhost/download/, ''",
+            "mailto:user@localhost, ''", "http://localhost, ''", "http://localhost/, ''", "http://localhost/download/, ''",
             "http://localhost/download/toolfetch.zip, toolfetch.zip",
             "http://localhost/download/v1/tool%20fetch.zip, 'tool fetch.zip'",
             "http://localhost/download/v2/this%20is%20tool%20fetch.zip?token=abc123&user=dev, 'this is tool fetch.zip'",
@@ -172,11 +193,7 @@ class ArchiveNameResolverTest {
     }
 
     private HttpResponse<InputStream> mockHttpResponse(String contentDisposition) {
-        HttpResponse<InputStream> httpResponse = mock();
-        HttpHeaders httpHeaders = mock();
-        when(httpResponse.headers()).thenReturn(httpHeaders);
-        when(httpHeaders.firstValue(CONTENT_DISPOSITION_HEADER)).thenReturn(Optional.of(contentDisposition));
-        return httpResponse;
+        return mockHttpResponse(URI.create("http://localhost"), contentDisposition);
     }
 
     private HttpResponse<InputStream> mockHttpResponseNoContentDisposition(URI uri) {

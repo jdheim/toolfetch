@@ -8,9 +8,7 @@ package com.jdheim.toolfetch.service.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
-import java.util.Optional;
 import com.jdheim.toolfetch.logging.LogLevel;
-import com.jdheim.toolfetch.model.Configuration;
 import com.jdheim.toolfetch.step.log.TestLogListAppenderSteps;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,6 +44,7 @@ class YamlConfigurationServiceUnhappyTest {
     void testConfigPath(String configPath) {
         parseConfigPath(configPath);
         testLogListAppenderSteps.assertAnyMatch(LogLevel.ERROR.toString(), "Cannot parse YAML configuration:");
+        testLogListAppenderSteps.assertNoMatch(LogLevel.ERROR.toString(), "Configuration does not match the schema:");
     }
 
     @Test
@@ -111,8 +110,7 @@ class YamlConfigurationServiceUnhappyTest {
 
     private void parseConfigPath(String configPath) {
         Path testConfigPath = Path.of(OOC_CLASS_PATH, UNHAPPY_PATH, configPath);
-        Optional<Configuration> configuration = configurationService.parse(testConfigPath);
-        assertThat(configuration).isEmpty();
+        assertThat(configurationService.parse(testConfigPath)).isNull();
     }
 
 }

@@ -11,10 +11,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Optional;
+import java.util.Objects;
 import com.jdheim.toolfetch.model.Configuration;
-import com.jdheim.toolfetch.model.http.Http;
-import com.jdheim.toolfetch.model.http.ssl.Ssl;
 import com.jdheim.toolfetch.model.http.ssl.truststore.TrustStore;
 import com.jdheim.toolfetch.model.tool.Tool;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,21 +43,17 @@ class YamlConfigurationServiceHappyTest {
     })
     void testConfigPath(String configPath) {
         Path testConfigPath = Path.of(OOC_CLASS_PATH, HAPPY_PATH, configPath);
-        Optional<Configuration> configuration = configurationService.parse(testConfigPath);
-        assertThat(configuration).isNotEmpty();
-
-        String destination = configuration.map(Configuration::destination).orElseThrow();
-        assertThat(destination).isEqualTo("/tmp");
+        Configuration configuration = Objects.requireNonNull(configurationService.parse(testConfigPath));
+        assertThat(configuration.destination()).isEqualTo("/tmp");
 
         if (configPath.contains("_trustStore")) {
-            TrustStore trustStore = configuration.map(Configuration::http).map(Http::ssl).map(Ssl::trustStore).orElseThrow();
             TrustStore expectedTrustStore = trustStore().path("custom/cacerts").type("PKCS12").build();
-            assertThat(trustStore).isNotNull().isEqualTo(expectedTrustStore);
+            assertThat(configuration.trustStore()).isEqualTo(expectedTrustStore);
         }
 
-        List<Tool> tools = configuration.map(Configuration::tools).orElseThrow();
+        List<Tool> tools = configuration.tools();
         int expectedSize = configPath.contains("latest-version") ? 1 : 2;
-        assertThat(tools).isNotNull().hasSize(expectedSize);
+        assertThat(tools).hasSize(expectedSize);
 
         assertFirstTool(configPath, tools.getFirst());
         if (!configPath.contains("latest-version")) {

@@ -22,7 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Optional;
+import java.util.Objects;
 import java.util.stream.Stream;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
@@ -225,11 +225,9 @@ class ToolFetchInstallHappyE2E extends ToolFetchTestBase {
     }
 
     private String getArchiveName(Tool tool) {
-        return Optional.ofNullable(uriTransformer.transform(tool))
-                .map(URI::getRawPath)
-                .filter(path -> !path.endsWith("/"))
-                .map(path -> path.substring(path.lastIndexOf('/') + 1))
-                .orElseThrow();
+        URI toolUri = Objects.requireNonNull(uriTransformer.transform(tool));
+        String path = toolUri.getRawPath();
+        return path.substring(path.lastIndexOf('/') + 1);
     }
 
     private byte[] createArchiveBytes() {

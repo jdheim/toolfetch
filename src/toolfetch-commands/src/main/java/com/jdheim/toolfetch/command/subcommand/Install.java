@@ -63,8 +63,14 @@ public final class Install implements Callable<Integer> {
     @Override
     public Integer call() {
         ConfigurationService configurationService = new YamlConfigurationService();
-        return configurationService.parse(configPath()).map(configuration -> toInstallationExitCode(selectTools(configuration)))
-                .orElse(CommandLine.ExitCode.SOFTWARE);
+        Configuration configuration = configurationService.parse(configPath());
+        if (configuration == null) {
+            return CommandLine.ExitCode.SOFTWARE;
+        }
+        Configuration selectedConfiguration = selectTools(configuration);
+        InstallationService installationService = new ArchiveInstallationService();
+        installationService.install(selectedConfiguration);
+        return CommandLine.ExitCode.OK;
     }
 
     private Configuration selectTools(Configuration configuration) {
@@ -86,12 +92,6 @@ public final class Install implements Callable<Integer> {
                     ToolFetchLogger.message("exception.install.no-tools-selected"));
         }
         return new Configuration(configuration.destination(), tools, configuration.http());
-    }
-
-    private int toInstallationExitCode(Configuration configuration) {
-        InstallationService installationService = new ArchiveInstallationService();
-        installationService.install(configuration);
-        return CommandLine.ExitCode.OK;
     }
 
     private static final class ToolSelection {

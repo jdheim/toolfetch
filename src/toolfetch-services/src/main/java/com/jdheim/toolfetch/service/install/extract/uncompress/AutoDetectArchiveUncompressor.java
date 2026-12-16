@@ -11,7 +11,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import com.jdheim.toolfetch.logging.ToolFetchLogger;
 import com.jdheim.toolfetch.service.exception.SkippedArchiveException;
 import com.jdheim.toolfetch.service.install.extract.model.ArchiveWithCompressorInputStream;
@@ -102,12 +101,7 @@ public class AutoDetectArchiveUncompressor implements Uncompressor {
     }
 
     protected boolean isArchive(Path archivePath, String archiveSuffix) {
-        return Optional.of(archivePath)
-                .map(Path::getFileName)
-                .map(Path::toString)
-                .map(archiveName -> archiveName.toLowerCase(Locale.ROOT))
-                .filter(archiveName -> archiveName.endsWith(archiveSuffix))
-                .isPresent();
+        return archivePath.toString().toLowerCase(Locale.ROOT).endsWith(archiveSuffix);
     }
 
 }

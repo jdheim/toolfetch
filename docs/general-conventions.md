@@ -15,7 +15,10 @@
 ## Java
 
 - Use explicit Java types; do not use `var`. The exception to this rule is `var` followed by unnamed variable: `_`
-- Use the existing JSpecify nullability annotations. Return `@Nullable` for expected absence, or `Optional` when it adds value, such as for chained calls; throw an exception for failures.
+- Use the existing JSpecify nullability annotations. Return `@Nullable` for expected absence and throw an exception for failures. Use `Optional` only to consume what a JDK or library API returns; never create one to avoid a null check or a ternary.
+- Do not annotate local variables with `@Nullable`: write `Path directory = ...`, not `@Nullable Path directory = ...`. NullAway infers their nullability.
+- In Javadoc, reference types by their simple name and import them if needed: write `/// Read by [LogDirectoryStrategy]`, not
+  `/// Read by [com.jdheim.toolfetch.command.execution.LogDirectoryStrategy]`.
 - Do not initialize Logback when ToolFetch only prints help, version or a usage error (exit code 2) found before the command runs, so these stay
   fast and do not overwrite the log of the previous run. `ToolFetchLogger.getLogger` initializes Logback, so in classes loaded on these paths call
   it only where a message is logged, not in a static field. `ToolFetchLogger.message` is safe to use.

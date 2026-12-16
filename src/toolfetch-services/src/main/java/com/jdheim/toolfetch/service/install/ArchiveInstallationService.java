@@ -46,13 +46,14 @@ public class ArchiveInstallationService implements InstallationService {
     public void install(Configuration configuration) {
         List<Tool> tools = configuration.tools();
         tools.forEach(tool -> {
-            downloadService().download(configuration, tool).ifPresent(archivePath -> {
+            Path archivePath = downloadService().download(configuration, tool);
+            if (archivePath != null) {
                 if (checksumService().verify(tool, archivePath)) {
                     extractService().extract(configuration, tool, archivePath);
                 } else {
                     LOGGER.log("archive-install.checksum-failed", tool.id());
                 }
-            });
+            }
             cleanup(configuration, tool);
         });
     }

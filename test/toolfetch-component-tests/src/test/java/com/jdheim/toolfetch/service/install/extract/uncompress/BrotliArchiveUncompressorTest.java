@@ -5,6 +5,7 @@
 
 package com.jdheim.toolfetch.service.install.extract.uncompress;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.any;
@@ -22,6 +23,8 @@ import org.apache.commons.compress.compressors.CompressorStreamFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.MockedStatic;
 
 /// Component Tests for [BrotliArchiveUncompressor]
@@ -35,6 +38,14 @@ class BrotliArchiveUncompressorTest {
     @BeforeEach
     void setUp() {
         uncompressor = new BrotliArchiveUncompressor();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"toolfetch.tar.br, true", "TOOLFETCH.TAR.BR, true", "toolfetch.tar, false"})
+    void testIsApplicable(String archiveName, boolean expectedApplicable) {
+        boolean applicable = uncompressor.isApplicable(tempDir.resolve(archiveName));
+
+        assertThat(applicable).isEqualTo(expectedApplicable);
     }
 
     @Test
