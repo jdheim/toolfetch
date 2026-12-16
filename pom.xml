@@ -98,9 +98,9 @@
         <syft.sha256.linux-amd64>8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8</syft.sha256.linux-amd64>
         <syft.sha256.linux-arm64>3d9c44f7ce58599d3bd81461dfec1db79d0df5590485376831b079896448b1e2</syft.sha256.linux-arm64>
         <!-- https://github.com/upx/upx/releases -->
-        <upx.version>5.3.0</upx.version>
-        <upx.sha256.linux-amd64>79cea8a50b6fa102d10c7b79a419cd77dead3cc2d78661de2dc5e5815dc505c1</upx.sha256.linux-amd64>
-        <upx.sha256.linux-arm64>2a4afa860ac7aa6968f88df7841823746e5d00ba56affdf9342c2f5254fb776f</upx.sha256.linux-arm64>
+        <upx.version>5.3.1</upx.version>
+        <upx.sha256.linux-amd64>a559745c9de96101f77cab4a71c396556181b748fcade73e51cc5a6268dcecad</upx.sha256.linux-amd64>
+        <upx.sha256.linux-arm64>e227cff8f0458b9754c9fa8747d094237b34be0ad5466d6fc89d7cee542963a8</upx.sha256.linux-arm64>
 
         <!-- Dependencies -->
         <archunit-junit.version>6</archunit-junit.version>
