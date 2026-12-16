@@ -37,7 +37,7 @@
         <picocli.version>4.7.7</picocli.version>
         <slf4j-api.version>2.0.20</slf4j-api.version>
         <snakeyaml-engine.version>3.2</snakeyaml-engine.version>
-        <xz.version>1.12</xz.version>
+        <xz.version>1.13</xz.version>
         <zstd.version>1.5.7-26</zstd.version>
 
         <!-- Test Dependencies -->
