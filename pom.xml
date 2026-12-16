@@ -94,9 +94,9 @@
 
         <!-- GitHub Actions -->
         <!-- https://github.com/anchore/syft/releases -->
-        <syft.version>1.57.1</syft.version>
-        <syft.sha256.linux-amd64>bf52519eb57f675d47c07d43213cb6dff6449f3d6d1147ff6701ed91f44eef0c</syft.sha256.linux-amd64>
-        <syft.sha256.linux-arm64>aa3d3e07344f590bcce8d31043b752daa76c8a56c2aa34ceeee63c6168152582</syft.sha256.linux-arm64>
+        <syft.version>1.58.0</syft.version>
+        <syft.sha256.linux-amd64>8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8</syft.sha256.linux-amd64>
+        <syft.sha256.linux-arm64>3d9c44f7ce58599d3bd81461dfec1db79d0df5590485376831b079896448b1e2</syft.sha256.linux-arm64>
         <!-- https://github.com/upx/upx/releases -->
         <upx.version>5.3.0</upx.version>
         <upx.sha256.linux-amd64>79cea8a50b6fa102d10c7b79a419cd77dead3cc2d78661de2dc5e5815dc505c1</upx.sha256.linux-amd64>
