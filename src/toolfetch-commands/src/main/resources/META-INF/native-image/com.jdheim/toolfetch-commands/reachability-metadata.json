@@ -655,9 +655,6 @@
       "type": "org.springframework.util.MultiValueMapAdapter"
     },
     {
-      "type": "org.testng.annotations.Test"
-    },
-    {
       "type": "picocli.CommandLine"
     },
     {
@@ -1008,7 +1005,7 @@
       "glob": "keystore"
     },
     {
-      "glob": "linux/amd64/libzstd-jni-1.5.7-26.so"
+      "glob": "linux/amd64/libzstd-jni-1.6.0-2.so"
     },
     {
       "glob": "logback.xml"
@@ -1030,9 +1027,6 @@
     },
     {
       "glob": "org/jline/utils/capabilities.txt"
-    },
-    {
-      "glob": "org/publicsuffix/list/effective_tld_names.dat"
     },
     {
       "glob": "schema/toolfetch.schema.json"
@@ -1174,7 +1168,7 @@
           "void*",
           "void*",
           "jint",
-          "jint"
+          "struct(jint,struct(jint,jint,jint))"
         ]
       },
       {
@@ -1184,8 +1178,7 @@
           "jlong",
           "void*",
           "void*",
-          "jint",
-          "struct(jint,struct(jint,jint,jint))"
+          "jint"
         ]
       },
       {
