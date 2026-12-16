@@ -29,7 +29,7 @@
         <error-prone.version>2.54.0</error-prone.version>
         <jackson.version>2.23</jackson.version>
         <jackson-tools.version>3.3.1</jackson-tools.version>
-        <jansi-core.version>4.6.0</jansi-core.version>
+        <jansi-core.version>4.7.1</jansi-core.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
         <jspecify.version>1.0.1</jspecify.version>
         <logback.version>1.6.6</logback.version>
