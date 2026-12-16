@@ -127,7 +127,7 @@
         <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
         <native-maven-plugin.version>1.1.21</native-maven-plugin.version>
         <plexus-xml.version>4.2.2</plexus-xml.version>
-        <properties-maven-plugin.version>1.4.0</properties-maven-plugin.version>
+        <properties-maven-plugin.version>1.5.0</properties-maven-plugin.version>
         <sonar-maven-plugin.version>5.8.0.7211</sonar-maven-plugin.version>
         <spotbugs-maven-plugin.version>4.10.5.0</spotbugs-maven-plugin.version>
         <spotbugs-plugin.version>4.10.5</spotbugs-plugin.version>
