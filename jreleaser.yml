@@ -3,7 +3,7 @@ environment:
     graalVmDir: 'graalvm-jdk-25'
 project:
   name: 'toolfetch'
-  version: '0.2.0'
+  version: '0.2.1-SNAPSHOT'
   versionPattern: 'SEMVER'
   snapshot:
     pattern: '.*-(EA|SNAPSHOT)'
