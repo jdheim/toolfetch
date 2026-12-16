@@ -26,7 +26,7 @@
         <commons-compress.version>1.28.0</commons-compress.version>
         <commons-io.version>2.22.0</commons-io.version>
         <commons-lang3.version>3.22.0</commons-lang3.version>
-        <error-prone.version>2.52.0</error-prone.version>
+        <error-prone.version>2.54.0</error-prone.version>
         <jackson.version>2.23</jackson.version>
         <jackson-tools.version>3.3.0</jackson-tools.version>
         <jansi-core.version>4.6.0</jansi-core.version>
