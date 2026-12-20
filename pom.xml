@@ -109,7 +109,7 @@
         <dependency-check-maven.version>13.1.0</dependency-check-maven.version>
         <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
         <findsecbugs-plugin.version>1.14.0</findsecbugs-plugin.version>
-        <git-commit-id-maven-plugin.version>10.1.0</git-commit-id-maven-plugin.version>
+        <git-commit-id-maven-plugin.version>10.1.1</git-commit-id-maven-plugin.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <jdks-maven-plugin.version>1.27.0</jdks-maven-plugin.version>
         <license-maven-plugin.version>2.10.1</license-maven-plugin.version>
