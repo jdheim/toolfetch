@@ -22,6 +22,9 @@ import java.nio.file.attribute.UserPrincipal;
 import java.nio.file.attribute.UserPrincipalNotFoundException;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import com.jdheim.toolfetch.step.assertion.AssertionSteps;
 import com.jdheim.toolfetch.step.file.FileSteps;
 import com.jdheim.toolfetch.step.file.WorkingDirectorySteps;
@@ -138,6 +141,18 @@ class LogDirectoryTest {
         assertUseFails(link, cannotWriteLogFile(link));
 
         assertThat(folder).isEmptyDirectory();
+    }
+
+    @Test
+    void testUse_FolderWithNameRejectedByItsFileSystem() throws IOException {
+        try (FileSystem zip = FileSystems.newFileSystem(createZipWithFolder("logs\0"));
+             Stream<Path> entries = Files.list(zip.getPath("/"))) {
+            Path folder = entries.toList().getFirst();
+
+            assertUseFails(folder, cannotWriteLogFile(folder));
+
+            assertThat(Files.exists(folder.resolve(LOG_FILE))).isFalse();
+        }
     }
 
     @Test
@@ -306,6 +321,15 @@ class LogDirectoryTest {
         // Permissions are set after the creation, because the umask restricts the ones given to it
         return Files.setPosixFilePermissions(Files.createDirectory(tempDir.resolve(name)),
                 PosixFilePermissions.fromString(permissions));
+    }
+
+    /// The zip file system lists a folder with a NUL character in its name, but cannot create its path from text
+    private Path createZipWithFolder(String name) throws IOException {
+        Path zip = tempDir.resolve("logs.zip");
+        try (ZipOutputStream zipOutputStream = new ZipOutputStream(Files.newOutputStream(zip))) {
+            zipOutputStream.putNextEntry(new ZipEntry(name + "/"));
+        }
+        return zip;
     }
 
     /// Only root can give a folder away, so any other user gets a system folder, which belongs to root

@@ -13,10 +13,12 @@ import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static com.jdheim.toolfetch.builder.TestConfigurationBuilder.configuration;
+import static com.jdheim.toolfetch.builder.TestHttpBuilder.http;
 import static com.jdheim.toolfetch.builder.TestToolBuilder.tool;
 import static com.jdheim.toolfetch.step.archive.ArchiveSteps.addZipEntryFile;
 import static com.jdheim.toolfetch.step.archive.ArchiveSteps.createZip;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentCaptor.captor;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -28,12 +30,15 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.http.HttpClient;
 import java.net.http.HttpHeaders;
+import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Optional;
 import com.github.tomakehurst.wiremock.common.ContentTypes;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
+import com.jdheim.toolfetch.builder.TestHttpBuilder;
 import com.jdheim.toolfetch.logging.LogLevel;
 import com.jdheim.toolfetch.logging.LogMarker;
 import com.jdheim.toolfetch.model.Configuration;
@@ -48,6 +53,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 /// Component Tests for [WebDownloadService]
@@ -234,6 +240,32 @@ class WebDownloadServiceTest {
         testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(),
                 "Download failed: \"java.lang.InterruptedException: Interrupted error occurred\". Skipping tool: "
                         + tool.id());
+    }
+
+    @Test
+    void testDownload_CustomRequestTimeout() throws Exception {
+        testDownload_RequestTimeout(http().requestTimeout(30), Duration.ofSeconds(30));
+    }
+
+    @Test
+    void testDownload_DefaultRequestTimeout() throws Exception {
+        testDownload_RequestTimeout(http(), Duration.ofMinutes(15));
+    }
+
+    private void testDownload_RequestTimeout(TestHttpBuilder http, Duration expectedRequestTimeout) throws Exception {
+        Configuration configuration = configuration().destination(tempDir.toString()).addTool(tool()).http(http).build();
+        HttpClient mockHttpClient = mock();
+        HttpResponse<Object> mockHttpResponse = mock();
+        ArgumentCaptor<HttpRequest> httpRequest = captor();
+        when(mockHttpClient.send(httpRequest.capture(), any())).thenReturn(mockHttpResponse);
+        when(mockHttpResponse.statusCode()).thenReturn(404);
+
+        try (MockedStatic<ToolFetchHttpClient> toolfetchHttpClient = mockStatic()) {
+            toolfetchHttpClient.when(() -> ToolFetchHttpClient.getInstance(configuration)).thenReturn(mockHttpClient);
+            webDownloadService.download(configuration, configuration.tools().getFirst());
+        }
+
+        assertThat(httpRequest.getValue().timeout()).hasValue(expectedRequestTimeout);
     }
 
     private Configuration buildConfiguration(String scheme, String mockUrl, int httpPort) {

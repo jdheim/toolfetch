@@ -13,9 +13,11 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 import com.jdheim.toolfetch.model.Configuration;
+import com.jdheim.toolfetch.model.http.Http;
 import com.jdheim.toolfetch.model.http.ssl.truststore.TrustStore;
 import com.jdheim.toolfetch.model.tool.Tool;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -59,6 +61,16 @@ class YamlConfigurationServiceHappyTest {
         if (!configPath.contains("latest-version")) {
             assertSecondTool(tools.get(1));
         }
+    }
+
+    @Test
+    void testHttpTimeoutsWithoutSsl() {
+        Path testConfigPath = Path.of(OOC_CLASS_PATH, HAPPY_PATH, "toolfetch_http-timeouts.yaml");
+
+        Configuration configuration = Objects.requireNonNull(configurationService.parse(testConfigPath));
+
+        assertThat(configuration.http()).isEqualTo(new Http(30, 300, null));
+        assertThat(configuration.trustStore()).isNull();
     }
 
     private void assertFirstTool(String configPath, Tool firstTool) {

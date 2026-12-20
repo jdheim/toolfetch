@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.IntStream;
 import javax.net.ssl.SSLContext;
+import com.jdheim.toolfetch.builder.TestTrustStoreBuilder;
 import com.jdheim.toolfetch.logging.LogLevel;
 import com.jdheim.toolfetch.model.Configuration;
 import com.jdheim.toolfetch.service.info.JavaHome;
@@ -89,7 +90,17 @@ class ToolFetchHttpClientTest {
     @Test
     void testHttpClient_FromConfiguration() throws GeneralSecurityException, IOException {
         Path cacerts = createCacerts(tempDir.resolve("custom", "cacerts"));
-        Configuration configuration = configuration().http(http().trustStore(trustStore().path(cacerts.toString()))).build();
+        testHttpClient_FromConfiguration(trustStore().path(cacerts.toString()), cacerts);
+    }
+
+    @Test
+    void testHttpClient_FromConfigurationWithType() throws GeneralSecurityException, IOException {
+        Path cacerts = createCacerts(tempDir.resolve("custom", "cacerts"));
+        testHttpClient_FromConfiguration(trustStore().path(cacerts.toString()).type("PKCS12"), cacerts);
+    }
+
+    private void testHttpClient_FromConfiguration(TestTrustStoreBuilder trustStore, Path cacerts) {
+        Configuration configuration = configuration().http(http().trustStore(trustStore)).build();
         try (MockedStatic<JavaHome> javaHome = mockStatic()) {
             testHttpClient(configuration);
             javaHome.verifyNoInteractions();
@@ -152,6 +163,24 @@ class ToolFetchHttpClientTest {
 
             testLogListAppenderSteps.assertAnyMatch(LogLevel.DEBUG.toString(), (
                     "Cannot initialize TLS: \"java.io.IOException: Integrity check failed: java.security.UnrecoverableKeyException: Failed PKCS12 integrity checking\". "
+                            + "TrustStore: \"%s\". Falling back to the next available TrustStore").formatted(cacerts));
+            testLogListAppenderSteps.assertAnyMatch(LogLevel.INFO.toString(), "Using bundled default TrustStore");
+            testLogListAppenderSteps.assertNoErrorNoWarn();
+        }
+    }
+
+    @Test
+    void testHttpClient_CustomTrustStoreWithUnknownType() throws GeneralSecurityException, IOException {
+        Path cacerts = createCacerts(tempDir.resolve("custom", "cacerts"));
+        Configuration configuration = configuration().http(
+                http().trustStore(trustStore().path(cacerts.toString()).type("unknown"))).build();
+        try (MockedStatic<JavaHome> javaHome = mockStatic()) {
+            javaHome.when(JavaHome::get).thenReturn(null);
+
+            testHttpClient(configuration, "Default");
+
+            testLogListAppenderSteps.assertAnyMatch(LogLevel.DEBUG.toString(), (
+                    "Cannot initialize TLS: \"java.security.KeyStoreException: unknown not found\". "
                             + "TrustStore: \"%s\". Falling back to the next available TrustStore").formatted(cacerts));
             testLogListAppenderSteps.assertAnyMatch(LogLevel.INFO.toString(), "Using bundled default TrustStore");
             testLogListAppenderSteps.assertNoErrorNoWarn();

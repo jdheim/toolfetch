@@ -1,6 +1,7 @@
 # General conventions
 
 - Preserve the copyright and SPDX headers; follow existing headers for new source files.
+- Mark temporary workarounds with `@Patch` and a link to, or a short description of, the reason.
 
 ## Documentation
 
@@ -11,6 +12,10 @@
   `!!! note` with content indented by 4 spaces instead of `> [!NOTE]`, indent content nested in lists by at least 4 spaces, and use full GitHub URLs
   instead of links relative to this repository. Follow the existing page and the extensions enabled in `../jdheim-docs/zensical.toml`.
 - Badges, Support and License belong only in `README.md`.
+
+## Maven
+
+- Pin every Maven plugin version as a property in the root `pom.xml`, with an entry in `pluginManagement`.
 
 ## Java
 

@@ -1,0 +1,8 @@
+destination: "/opt"
+http:
+  connectTimeout: 30
+  requestTimeout: 300
+tools:
+  - id: "toolfetch"
+    version: "0.1.1"
+    url: "https://github.com/jdheim/toolfetch/releases/download/v${version}/toolfetch-${version}-linux-amd64.tar.gz"

@@ -17,11 +17,15 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
+import com.jdheim.toolfetch.logging.LogLevel;
+import com.jdheim.toolfetch.service.info.JavaHome;
+import com.jdheim.toolfetch.service.util.OperatingSystemPredicates;
 import com.jdheim.toolfetch.step.log.TestLogListAppenderSteps;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.util.SetSystemProperty;
 import org.mockito.MockedStatic;
 import picocli.CommandLine;
 
@@ -61,6 +65,52 @@ class DebugStrategyTest {
             logs.assertExceptionLogged(IOException.class);
             logs.assertNoErrorNoWarn();
         }
+    }
+
+    @Test
+    void testOperatingSystemOtherThanLinux() {
+        try (MockedStatic<OperatingSystemPredicates> operatingSystem = mockStatic(CALLS_REAL_METHODS)) {
+            operatingSystem.when(OperatingSystemPredicates::isLinux).thenReturn(false);
+
+            executeStrategy();
+        }
+
+        logs.assertAnyMatch(LogLevel.DEBUG.toString(), "User Home:");
+        logs.assertNoMatch(LogLevel.DEBUG.toString(), "Distro");
+    }
+
+    @Test
+    void testUnknownJavaHomeIsNotLogged() {
+        try (MockedStatic<JavaHome> javaHome = mockStatic()) {
+            javaHome.when(JavaHome::get).thenReturn(null);
+
+            executeStrategy();
+        }
+
+        logs.assertAnyMatch(LogLevel.DEBUG.toString(), "User Home:");
+        logs.assertNoMatch(LogLevel.DEBUG.toString(), "Java Home:");
+    }
+
+    @Test
+    @SetSystemProperty(key = "org.graalvm.nativeimage.imagecode", value = "runtime")
+    void testNativeImageRuntimeMode() {
+        executeStrategy();
+
+        logs.assertAnyMatch(LogLevel.DEBUG.toString(), "Runtime Mode:      Native Image");
+    }
+
+    @Test
+    void testLogCompletion() {
+        DebugStrategy.logCompletion(System.nanoTime(), CommandLine.ExitCode.SOFTWARE);
+
+        logs.assertAnyMatch(LogLevel.DEBUG.toString(), "Command exit code: 1");
+        logs.assertAnyMatch(LogLevel.INFO.toString(), "Command completed in ");
+    }
+
+    private void executeStrategy() {
+        CommandLine.ParseResult parseResult = mock();
+
+        assertThat(strategy.execute(parseResult)).isEqualTo(CommandLine.ExitCode.OK);
     }
 
 }
