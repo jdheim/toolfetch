@@ -27,7 +27,7 @@ public class BrotliArchiveUncompressor extends AutoDetectArchiveUncompressor {
         try {
             CompressorInputStream compressorStream = compressorStreamFactory().createCompressorInputStream(
                     CompressorStreamFactory.BROTLI, bufferedInputStream);
-            return ImmutablePair.of(new BufferedInputStream(compressorStream), compressorStream);
+            return ImmutablePair.of(limitDecompression(compressorStream), compressorStream);
         } catch (CompressorException e) {
             if (e.getCause() instanceof CompressorException cause) {
                 throw cause;

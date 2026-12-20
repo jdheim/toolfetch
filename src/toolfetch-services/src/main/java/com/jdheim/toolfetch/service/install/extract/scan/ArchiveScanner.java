@@ -81,6 +81,7 @@ public class ArchiveScanner implements PathScanner {
         Enumeration<ZipArchiveEntry> entries = zip.getEntries();
         while (entries.hasMoreElements()) {
             ZipArchiveEntry entry = entries.nextElement();
+            ArchiveZipBombValidator.validateEntryName(entry.getName());
             if (entry.isDirectory() || !zip.canReadEntryData(entry)) continue;
             int mode = entry.getUnixMode();
             if (requiresUnixMode(entry)) {

@@ -14,20 +14,26 @@ import static com.jdheim.toolfetch.step.archive.ArchiveSteps.addZipEntryFile;
 import static com.jdheim.toolfetch.step.archive.ArchiveSteps.createZip;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.function.Consumer;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 import com.jdheim.toolfetch.command.subcommand.Install;
 import com.jdheim.toolfetch.logging.LogLevel;
 import com.jdheim.toolfetch.model.Configuration;
+import com.jdheim.toolfetch.step.archive.ArchiveSteps;
 import com.jdheim.toolfetch.step.config.ConfigurationSteps;
 import com.jdheim.toolfetch.step.file.FileSteps;
 import com.jdheim.toolfetch.step.wiremock.WireMockSteps;
+import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream;
+import org.apache.commons.compress.archivers.tar.TarConstants;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.SystemUtils;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -200,6 +206,39 @@ class ToolFetchInstallUnhappyE2E extends ToolFetchTestBase {
                     .contains("Skipping tool: unusable")
                     .doesNotContain("fake-secret");
         }
+    }
+
+    @Test
+    @Timeout(60)
+    void testHostileArchiveDoesNotStopNextTool(WireMockRuntimeInfo wmRuntimeInfo) throws Exception {
+        stubTarGz("hostile.tar.gz", tar -> {
+            ArchiveSteps.addTarMetadataChain(tar, TarConstants.LF_GNUTYPE_LONGNAME, 5000);
+            ArchiveSteps.addTarFile(tar, "hostile/tool", "hostile");
+        });
+        stubTarGz("good.tar.gz", tar -> ArchiveSteps.addTarFile(tar, "good/tool", "good"));
+        String url = "http://localhost:%d/download/".formatted(wmRuntimeInfo.getHttpPort());
+        Configuration config = configuration().destination(tempDir.resolve("tools").toString())
+                .addTool(tool().id("hostile").url(url + "hostile.tar.gz"))
+                .addTool(tool().id("good").url(url + "good.tar.gz"))
+                .build();
+        Path configPath = tempDir.resolve("toolfetch.yaml");
+        ConfigurationSteps.saveToConfigFile(config, configPath);
+
+        ExecResult execResult = execute("install", "--config", configPath.toString());
+
+        assertThat(execResult.exitCode()).isEqualTo(CommandLine.ExitCode.OK);
+        assertNoError(execResult);
+        assertOneMatch(execResult, ("[%s] Extraction failed: \"java.lang.UnsupportedOperationException: "
+                + "Possible zip bomb: archive has more than 100 nested metadata entries\". Skipping tool: hostile").formatted(
+                LogLevel.WARN));
+        assertThat(tempDir.resolve("tools/hostile")).doesNotExist();
+        assertThat(tempDir.resolve("tools/good/tool")).hasContent("good");
+    }
+
+    private void stubTarGz(String archiveName, Consumer<TarArchiveOutputStream> tarEntries) throws IOException {
+        Path archive = tempDir.resolve(archiveName);
+        ArchiveSteps.createTarGz(archive, tarEntries);
+        WireMockSteps.stubFor(Path.of(archiveName), Files.readAllBytes(archive));
     }
 
 }

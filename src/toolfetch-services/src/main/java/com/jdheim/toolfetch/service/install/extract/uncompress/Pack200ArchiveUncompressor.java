@@ -33,7 +33,7 @@ public class Pack200ArchiveUncompressor extends AutoDetectArchiveUncompressor {
         }
         if (isPack200Gz(archivePath)) {
             CompressorInputStream compressorStream = compressorStreamFactory().createCompressorInputStream(bufferedInputStream);
-            return ImmutablePair.of(getPack200InputStream(new BufferedInputStream(compressorStream)), compressorStream);
+            return ImmutablePair.of(getPack200InputStream(limitDecompression(compressorStream)), compressorStream);
         }
         return ImmutablePair.of(bufferedInputStream, null);
     }

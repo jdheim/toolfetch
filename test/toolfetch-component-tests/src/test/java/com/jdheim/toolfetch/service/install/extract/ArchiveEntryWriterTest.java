@@ -29,9 +29,8 @@ class ArchiveEntryWriterTest {
         Path target = Path.of("toolfetch.txt");
         try (ArchiveInputStream<ArchiveEntry> ais = mock();
              ArchiveWithCompressorInputStream acis = new ArchiveWithCompressorInputStream(ais, null)) {
-            ArchiveEntry archiveEntry = mock();
             assertThatExceptionOfType(UnsupportedOperationException.class).isThrownBy(
-                            () -> ArchiveEntryWriter.extractEntry(acis, archiveEntry, target, 0))
+                            () -> ArchiveEntryWriter.extractEntry(acis, target))
                     .withMessage("Unsafe archive entry \"toolfetch.txt\" has no parent directory");
         }
     }
@@ -41,8 +40,7 @@ class ArchiveEntryWriterTest {
         Path target = tempDir.resolve("test1.txt");
         try (ArchiveInputStream<ArchiveEntry> ais = mock();
              ArchiveWithCompressorInputStream acis = new ArchiveWithCompressorInputStream(ais, null)) {
-            ArchiveEntry archiveEntry = mock();
-            ArchiveEntryWriter.extractEntry(acis, archiveEntry, target, 0);
+            ArchiveEntryWriter.extractEntry(acis, target);
             assertThat(target).isEmptyFile();
         }
     }

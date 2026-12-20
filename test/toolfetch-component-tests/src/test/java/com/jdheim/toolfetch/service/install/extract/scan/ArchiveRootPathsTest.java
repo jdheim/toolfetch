@@ -38,6 +38,15 @@ class ArchiveRootPathsTest {
         assertThat(commonParent).isEqualTo(expectedPath);
     }
 
+    @Test
+    void testGetCommonParent_DeepPath() {
+        Path archiveEntryParent = Path.of("a/".repeat(30_000));
+
+        Path commonParent = ArchiveRootPaths.getCommonParent(Path.of("a/b"), archiveEntryParent);
+
+        assertThat(commonParent).isEqualTo(Path.of("a"));
+    }
+
     @ParameterizedTest
     @CsvSource({
             "true, /tmp, /tmp", "false, /tmp/test1, /tmp/test2", "false, /tmp, /opt", "false, /tmp/test1, /opt/test2",

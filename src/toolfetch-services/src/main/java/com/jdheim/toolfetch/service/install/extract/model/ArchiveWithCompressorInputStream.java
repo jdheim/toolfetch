@@ -6,6 +6,7 @@
 package com.jdheim.toolfetch.service.install.extract.model;
 
 import java.io.IOException;
+import java.util.Objects;
 import com.jdheim.toolfetch.service.install.extract.validation.ArchiveZipBombValidator;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.apache.commons.compress.archivers.ArchiveEntry;
@@ -16,9 +17,15 @@ import org.jspecify.annotations.Nullable;
 
 public class ArchiveWithCompressorInputStream implements AutoCloseable, InputStreamStatistics {
 
+    private static final int SKIP_BUFFER_SIZE = 8192;
+
     private final ArchiveInputStream<? extends ArchiveEntry> archiveStream;
 
     private final @Nullable InputStreamStatistics statistics;
+
+    private @Nullable ArchiveEntry currentEntry;
+
+    private long totalExtractedSize;
 
     @SuppressFBWarnings(value = "EI_EXPOSE_REP2",
             justification = "Streams are intentionally stored. Cannot be defensively copied")
@@ -31,7 +38,24 @@ public class ArchiveWithCompressorInputStream implements AutoCloseable, InputStr
     /// Security Hotspot (java:S5042): expanding archives requires resource limits. See [ArchiveZipBombValidator].
     @SuppressWarnings("java:S5042")
     public ArchiveEntry getNextEntry() throws IOException {
-        return archiveStream.getNextEntry();
+        skipCurrentEntry();
+        ArchiveEntry nextEntry = archiveStream.getNextEntry();
+        if (nextEntry != null) {
+            ArchiveZipBombValidator.validateEntryName(nextEntry.getName());
+        }
+        currentEntry = nextEntry;
+        return nextEntry;
+    }
+
+    /// Reads the rest of the entry, because the archive stream would decompress it without limits.
+    private void skipCurrentEntry() throws IOException {
+        if (currentEntry == null || !canReadEntryData(currentEntry)) {
+            return;
+        }
+        byte[] skipBuffer = new byte[SKIP_BUFFER_SIZE];
+        while (read(skipBuffer) >= 0) {
+            // The data is not needed
+        }
     }
 
     public boolean canReadEntryData(final ArchiveEntry archiveEntry) {
@@ -39,7 +63,13 @@ public class ArchiveWithCompressorInputStream implements AutoCloseable, InputStr
     }
 
     public int read(byte[] buffer) throws IOException {
-        return archiveStream.read(buffer);
+        int bytesRead = archiveStream.read(buffer);
+        if (bytesRead > 0) {
+            ArchiveZipBombValidator.validateCompressionRatio(this, Objects.requireNonNull(currentEntry));
+            totalExtractedSize += bytesRead;
+            ArchiveZipBombValidator.validateTotalSize(totalExtractedSize);
+        }
+        return bytesRead;
     }
 
     private static @Nullable InputStreamStatistics selectStatistics(ArchiveInputStream<? extends ArchiveEntry> archiveStream,

@@ -38,16 +38,11 @@ final class ArchiveRootPaths {
     }
 
     static @Nullable Path getCommonParent(Path topLevelDir, @Nullable Path archiveEntryParent) {
-        if (archiveEntryParent == null) {
-            return null;
+        Path commonParent = archiveEntryParent;
+        while (commonParent != null && !isAncestorOfTopLevelDir(topLevelDir, commonParent)) {
+            commonParent = matchesFirstSegmentOfTopLevelDir(topLevelDir, commonParent) ? commonParent.getParent() : null;
         }
-        if (isAncestorOfTopLevelDir(topLevelDir, archiveEntryParent)) {
-            return archiveEntryParent;
-        }
-        if (matchesFirstSegmentOfTopLevelDir(topLevelDir, archiveEntryParent)) {
-            return getCommonParent(topLevelDir, archiveEntryParent.getParent());
-        }
-        return null;
+        return commonParent;
     }
 
     static boolean isAncestorOfTopLevelDir(Path topLevelDir, Path archiveEntryParent) {

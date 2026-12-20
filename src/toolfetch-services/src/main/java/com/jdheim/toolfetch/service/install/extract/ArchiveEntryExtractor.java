@@ -17,7 +17,6 @@ import java.nio.file.Path;
 import com.jdheim.toolfetch.logging.ToolFetchLogger;
 import com.jdheim.toolfetch.service.install.extract.model.ArchiveWithCompressorInputStream;
 import com.jdheim.toolfetch.service.install.extract.scan.ScanResult;
-import com.jdheim.toolfetch.service.install.extract.validation.ArchiveZipBombValidator;
 import org.apache.commons.compress.archivers.ArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.zip.UnixStat;
@@ -26,7 +25,7 @@ import org.apache.commons.compress.archivers.zip.ZipExtraField;
 import org.apache.commons.compress.archivers.zip.ZipShort;
 import org.jspecify.annotations.Nullable;
 
-/// Extracts entries from one archive, retaining its metadata, pending links, and aggregate byte count.
+/// Extracts entries from one archive, retaining its metadata and pending links.
 final class ArchiveEntryExtractor {
 
     private static final int MAX_LINK_TARGET_SIZE = 4096;
@@ -40,8 +39,6 @@ final class ArchiveEntryExtractor {
     private final ScanResult scanResult;
 
     private final ArchiveLinks links;
-
-    private long totalExtractedArchiveSize;
 
     ArchiveEntryExtractor(ArchiveWithCompressorInputStream archiveStream, ScanResult scanResult, ArchiveLinks links) {
         this.archiveStream = archiveStream;
@@ -108,8 +105,7 @@ final class ArchiveEntryExtractor {
     }
 
     private void extractRegularEntry(ArchiveEntry archiveEntry, Path target) throws IOException {
-        totalExtractedArchiveSize = ArchiveEntryWriter.extractEntry(archiveStream, archiveEntry, target,
-                totalExtractedArchiveSize);
+        ArchiveEntryWriter.extractEntry(archiveStream, target);
         Integer unixPermissions = readUnixPermissions(archiveEntry);
         if (unixPermissions != null) {
             applyUnixPermissions(target, unixPermissions);
@@ -121,13 +117,9 @@ final class ArchiveEntryExtractor {
         byte[] buffer = new byte[MAX_LINK_TARGET_SIZE + 1];
         int bytesRead;
         while ((bytesRead = archiveStream.read(buffer)) > 0) {
-            int linkTargetSize = linkTarget.size() + bytesRead;
-            ArchiveZipBombValidator.validateCompressionRatio(archiveStream, archiveEntry);
-            ArchiveZipBombValidator.validateTotalSize(totalExtractedArchiveSize + linkTargetSize);
-            validateLinkTargetSize(linkTargetSize, archiveEntry);
+            validateLinkTargetSize(linkTarget.size() + bytesRead, archiveEntry);
             linkTarget.write(buffer, 0, bytesRead);
         }
-        totalExtractedArchiveSize += linkTarget.size();
         return linkTarget.toByteArray();
     }
 

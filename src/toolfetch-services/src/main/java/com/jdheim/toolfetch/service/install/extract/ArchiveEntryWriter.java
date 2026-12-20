@@ -14,8 +14,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import com.jdheim.toolfetch.service.install.extract.model.ArchiveWithCompressorInputStream;
-import com.jdheim.toolfetch.service.install.extract.validation.ArchiveZipBombValidator;
-import org.apache.commons.compress.archivers.ArchiveEntry;
 
 final class ArchiveEntryWriter {
 
@@ -25,8 +23,7 @@ final class ArchiveEntryWriter {
         throw new AssertionError();
     }
 
-    static long extractEntry(ArchiveWithCompressorInputStream archiveStream, ArchiveEntry archiveEntry, Path target,
-            long totalExtractedArchiveSize) throws IOException {
+    static void extractEntry(ArchiveWithCompressorInputStream archiveStream, Path target) throws IOException {
         Path parent = requireParent(target);
         if (!Files.exists(parent)) {
             Files.createDirectories(parent);
@@ -37,14 +34,9 @@ final class ArchiveEntryWriter {
         try (OutputStream out = Files.newOutputStream(target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
             int bytesRead;
             while ((bytesRead = archiveStream.read(extractBuffer)) > 0) {
-                ArchiveZipBombValidator.validateCompressionRatio(archiveStream, archiveEntry);
-                totalExtractedArchiveSize += bytesRead;
-                ArchiveZipBombValidator.validateTotalSize(totalExtractedArchiveSize);
                 out.write(extractBuffer, 0, bytesRead);
             }
         }
-
-        return totalExtractedArchiveSize;
     }
 
 }

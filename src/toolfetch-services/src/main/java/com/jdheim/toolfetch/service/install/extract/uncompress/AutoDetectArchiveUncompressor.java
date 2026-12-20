@@ -55,7 +55,7 @@ public class AutoDetectArchiveUncompressor implements Uncompressor {
                     bufferedInputStream, archivePath);
             bufferedInputStream = decompressed.getLeft();
             String archiveFormat = detect(bufferedInputStream);
-            ArchiveInputStream<ArchiveEntry> archiveStream = archiveStreamFactory().createArchiveInputStream(archiveFormat,
+            ArchiveInputStream<? extends ArchiveEntry> archiveStream = createArchiveInputStream(archiveFormat,
                     bufferedInputStream);
             return new ArchiveWithCompressorInputStream(archiveStream, decompressed.getRight());
         } catch (IOException | RuntimeException failure) {
@@ -75,12 +75,24 @@ public class AutoDetectArchiveUncompressor implements Uncompressor {
         while (true) {
             try {
                 lastCompressorStream = compressorStreamFactory().createCompressorInputStream(currentStream);
-                currentStream = new BufferedInputStream(lastCompressorStream);
+                currentStream = limitDecompression(lastCompressorStream);
             } catch (CompressorException e) {
                 LOGGER.log(e);
                 return ImmutablePair.of(currentStream, lastCompressorStream);
             }
         }
+    }
+
+    protected static BufferedInputStream limitDecompression(CompressorInputStream compressorStream) {
+        return new BufferedInputStream(new DecompressionLimitInputStream(compressorStream));
+    }
+
+    private ArchiveInputStream<? extends ArchiveEntry> createArchiveInputStream(String archiveFormat,
+            BufferedInputStream bufferedInputStream) throws ArchiveException {
+        if (ArchiveStreamFactory.TAR.equals(archiveFormat)) {
+            return new LimitedTarArchiveInputStream(bufferedInputStream);
+        }
+        return archiveStreamFactory().createArchiveInputStream(archiveFormat, bufferedInputStream);
     }
 
     private String detect(BufferedInputStream bufferedInputStream) throws ArchiveException, SkippedArchiveException {

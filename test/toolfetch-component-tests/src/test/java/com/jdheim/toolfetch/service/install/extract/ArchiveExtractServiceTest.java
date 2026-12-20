@@ -6,8 +6,16 @@
 package com.jdheim.toolfetch.service.install.extract;
 
 import static com.jdheim.toolfetch.builder.TestToolBuilder.tool;
+import static com.jdheim.toolfetch.step.archive.ArchiveSteps.addSparseTarFile;
+import static com.jdheim.toolfetch.step.archive.ArchiveSteps.addTarDir;
+import static com.jdheim.toolfetch.step.archive.ArchiveSteps.addTarEntry;
+import static com.jdheim.toolfetch.step.archive.ArchiveSteps.addTarMetadataChain;
+import static com.jdheim.toolfetch.step.archive.ArchiveSteps.addTarPaxHeader;
 import static com.jdheim.toolfetch.step.archive.ArchiveSteps.addZipEntryFile;
+import static com.jdheim.toolfetch.step.archive.ArchiveSteps.createTar;
+import static com.jdheim.toolfetch.step.archive.ArchiveSteps.createTarGz;
 import static com.jdheim.toolfetch.step.archive.ArchiveSteps.createZip;
+import static com.jdheim.toolfetch.step.archive.ArchiveSteps.paxRecord;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -17,6 +25,7 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.charset.MalformedInputException;
 import java.nio.charset.StandardCharsets;
@@ -30,10 +39,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
+import com.jdheim.toolfetch.logging.LogLevel;
 import com.jdheim.toolfetch.model.tool.Tool;
 import com.jdheim.toolfetch.service.exception.SkippedArchiveException;
 import com.jdheim.toolfetch.service.install.extract.scan.PathScanner;
 import com.jdheim.toolfetch.service.install.extract.uncompress.CompositeArchiveUncompressor;
+import com.jdheim.toolfetch.step.archive.ArchiveSteps;
 import com.jdheim.toolfetch.step.file.FileSteps;
 import com.jdheim.toolfetch.step.log.TestLogListAppenderSteps;
 import org.apache.commons.compress.archivers.jar.JarArchiveOutputStream;
@@ -48,6 +60,7 @@ import org.apache.commons.compress.archivers.zip.ZipShort;
 import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -61,6 +74,13 @@ class ArchiveExtractServiceTest {
     private static final int OWNER_RWX_GROUP_RX_PERMISSIONS = 0750;
 
     private static final int OWNER_READ_ONLY_PERMISSIONS = 0400;
+
+    /// Every hostile archive is finite, so an extraction without limits also ends soon after the timeout.
+    private static final int TIMEOUT_SECONDS = 30;
+
+    private static final String NAME_TOO_LONG_MESSAGE = "Possible zip bomb: archive entry name exceeds 4096 bytes";
+
+    private static final String NAME_TOO_DEEP_MESSAGE = "Possible zip bomb: archive entry name has more than 100 path segments";
 
     ArchiveExtractService archiveExtractService;
 
@@ -1186,6 +1206,215 @@ class ArchiveExtractServiceTest {
             testLogListAppenderSteps.assertExceptionLogged(IOException.class);
             testLogListAppenderSteps.assertNoErrorNoWarn();
         }
+    }
+
+    /// The second entry ends the scan, because there is no common folder, so the extraction reads the sparse file first.
+    @Test
+    @Timeout(value = TIMEOUT_SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void testExtract_RejectsCutOffSparseFileAndInstallsNextTool() throws IOException {
+        int parts = 4990;
+        Path archive = Files.createDirectory(tempDir.resolve("hostile")).resolve("toolfetch.tar");
+        createTar(archive, tar -> {
+            ArchiveSteps.addTarFile(tar, "first", "x");
+            ArchiveSteps.addTarFile(tar, "second", "x");
+            addSparseTarFile(tar, "sparse", parts, 1, 1);
+        });
+        ArchiveSteps.cutOffLastTarData(archive, parts);
+
+        testExtract_RejectsHostileArchiveAndInstallsNextTool(archive, EOFException.class, "Truncated TAR archive");
+    }
+
+    @Test
+    @Timeout(value = TIMEOUT_SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void testExtract_RejectsOversizedMetadataAndInstallsNextTool() throws IOException {
+        Path archive = Files.createDirectory(tempDir.resolve("hostile")).resolve("toolfetch.tar.gz");
+        createTarGz(archive, tar -> {
+            ArchiveSteps.addTarFile(tar, "first", "x");
+            ArchiveSteps.addTarFile(tar, "second", "x");
+            addTarEntry(tar, "metadata", TarConstants.LF_GNUTYPE_LONGLINK, new byte[0], 2L * 1024 * 1024);
+            ArchiveSteps.addTarFile(tar, "third", "x");
+        });
+
+        testExtract_RejectsHostileArchiveAndInstallsNextTool(archive, UnsupportedOperationException.class,
+                "Possible zip bomb: archive metadata exceeds 1 MB");
+    }
+
+    /// The first two files have no common folder, which ends the scan, so only the extraction reads the deep name. This name
+    /// breaks both limits, and either message is fine.
+    @Test
+    @Timeout(value = TIMEOUT_SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void testExtract_RejectsExtremelyDeepTarNameAndInstallsNextTool() throws IOException {
+        Path archive = Files.createDirectory(tempDir.resolve("hostile")).resolve("toolfetch.tar.gz");
+        createTarGz(archive, tar -> {
+            ArchiveSteps.addTarFile(tar, "first", "x");
+            ArchiveSteps.addTarFile(tar, "second", "x");
+            addTarPaxPath(tar, ArchiveSteps.entryNameWithSegments(20_001));
+            ArchiveSteps.addTarFile(tar, "deep", "x");
+        });
+
+        testExtract_FailsAndInstallsNextTool(archive, UnsupportedOperationException.class,
+                "Possible zip bomb: archive entry name ");
+    }
+
+    @Test
+    void testExtract_RejectsTooLongZipNameInScanAndInstallsNextTool() throws IOException {
+        testExtract_RejectsZipNamesAndInstallsNextTool(ArchiveSteps.entryNameWithBytes(4097), "tool", NAME_TOO_LONG_MESSAGE);
+    }
+
+    @Test
+    void testExtract_RejectsTooDeepZipNameInScanAndInstallsNextTool() throws IOException {
+        testExtract_RejectsZipNamesAndInstallsNextTool(ArchiveSteps.entryNameWithSegments(101), "tool", NAME_TOO_DEEP_MESSAGE);
+    }
+
+    @Test
+    void testExtract_RejectsTooLongZipNameInExtractionAndInstallsNextTool() throws IOException {
+        testExtract_RejectsZipNamesAndInstallsNextTool("tool", ArchiveSteps.entryNameWithBytes(4097), NAME_TOO_LONG_MESSAGE);
+    }
+
+    @Test
+    void testExtract_RejectsTooDeepZipNameInExtractionAndInstallsNextTool() throws IOException {
+        testExtract_RejectsZipNamesAndInstallsNextTool("tool", ArchiveSteps.entryNameWithSegments(101), NAME_TOO_DEEP_MESSAGE);
+    }
+
+    /// The scan reads only the central name and the extraction only the local name, so one phase must reject the archive alone.
+    private void testExtract_RejectsZipNamesAndInstallsNextTool(String centralName, String localName, String message) throws
+            IOException {
+        Path archive = Files.createDirectory(tempDir.resolve("hostile")).resolve("toolfetch.zip");
+        Files.write(archive, ArchiveSteps.createZipWithTwoNames(centralName, localName, "x"));
+
+        testExtract_RejectsHostileArchiveAndInstallsNextTool(archive, UnsupportedOperationException.class, message);
+    }
+
+    private void testExtract_RejectsHostileArchiveAndInstallsNextTool(Path archive, Class<? extends Exception> exceptionType,
+            String message) throws IOException {
+        testExtract_FailsAndInstallsNextTool(archive, exceptionType, message);
+
+        testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(),
+                "Extraction failed: \"%s: %s\". Skipping tool: toolfetch".formatted(exceptionType.getName(), message));
+    }
+
+    private void testExtract_FailsAndInstallsNextTool(Path archive, Class<? extends Exception> exceptionType,
+            String messageStart) throws IOException {
+        Path nextArchive = Files.createDirectory(tempDir.resolve("next")).resolve("toolfetch.tar.gz");
+        createTarGz(nextArchive, tar -> ArchiveSteps.addTarFile(tar, "next/bin/tool", "next tool"));
+
+        extractTestArchive(archive);
+        extractTestArchive(nextArchive);
+
+        assertThat(archive.getParent()).doesNotExist();
+        testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(),
+                "Extraction failed: \"%s: %s".formatted(exceptionType.getName(), messageStart));
+        testLogListAppenderSteps.assertExceptionLogged(exceptionType);
+        assertThat(tempDir.resolve("next/tool")).hasContent("next tool");
+    }
+
+    @Test
+    void testExtract_PreservesTarFileWithLongPath() {
+        String path = ("d".repeat(254) + "/").repeat(16) + "e".repeat(11) + "/tool";
+        assertThat(path).hasSize(4096);
+
+        testExtract_PreservesTarGz(tar -> ArchiveSteps.addTarFile(tar, path, "tool executable"));
+
+        assertThat(tempDir.resolve("tool")).hasContent("tool executable");
+    }
+
+    @Test
+    void testExtract_PreservesZipFileWithLongestName() throws IOException {
+        testExtract_PreservesZipFile(ArchiveSteps.entryNameWithBytes(4096));
+    }
+
+    @Test
+    void testExtract_PreservesZipFileWithDeepestName() throws IOException {
+        testExtract_PreservesZipFile(ArchiveSteps.entryNameWithSegments(100));
+    }
+
+    private void testExtract_PreservesZipFile(String name) throws IOException {
+        Path archive = Files.write(tempDir.resolve("toolfetch.zip"),
+                createZip(zip -> addZipEntryFile(zip, name, "tool executable")));
+
+        extractTestArchive(archive);
+
+        testLogListAppenderSteps.assertNoErrorNoWarn();
+        assertThat(tempDir.resolve("tool")).hasContent("tool executable");
+    }
+
+    @Test
+    void testExtract_PreservesTarFileWithDeepestName() {
+        testExtract_PreservesTarGz(
+                tar -> ArchiveSteps.addTarFile(tar, ArchiveSteps.entryNameWithSegments(100), "tool executable"));
+
+        assertThat(tempDir.resolve("tool")).hasContent("tool executable");
+    }
+
+    @Test
+    void testExtract_PreservesSparseTarFileWithManyParts() {
+        Path archive = tempDir.resolve("toolfetch.tar");
+        createTar(archive, tar -> {
+            addSparseTarFile(tar, "toolfetch/sparse", 4000, 400, 100);
+            ArchiveSteps.addTarFile(tar, "toolfetch/tool", "tool executable");
+        });
+
+        extractTestArchive(archive);
+
+        testLogListAppenderSteps.assertNoErrorNoWarn();
+        assertThat(tempDir.resolve("sparse")).hasBinaryContent(ArchiveSteps.sparseFileContent(4000, 400, 100));
+        assertThat(tempDir.resolve("tool")).hasContent("tool executable");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {99, 100})
+    void testExtract_PreservesTarFileAfterNestedMetadata(int metadataEntries) {
+        testExtract_PreservesTarGz(tar -> {
+            addTarMetadataChain(tar, TarConstants.LF_PAX_EXTENDED_HEADER_LC, metadataEntries);
+            ArchiveSteps.addTarFile(tar, "toolfetch/tool", "tool executable");
+        });
+
+        assertThat(tempDir.resolve("tool")).hasContent("tool executable");
+    }
+
+    @Test
+    void testExtract_PreservesManyTarEntriesWithLongPaths() throws IOException {
+        int files = 10_000;
+        int folders = 3_000;
+        String commonPath = ("d".repeat(199) + "/").repeat(3);
+
+        testExtract_PreservesTarGz(tar -> {
+            for (int i = 0; i < folders; i++) {
+                addTarPaxPath(tar, commonPath + "folder" + i + "/");
+                addTarDir(tar, "folder/");
+            }
+            for (int i = 0; i < files; i++) {
+                addTarPaxPath(tar, commonPath + "file" + i);
+                ArchiveSteps.addTarFile(tar, "file", String.valueOf(i));
+            }
+        });
+
+        for (int i = 0; i < files; i++) {
+            assertThat(Files.readString(tempDir.resolve("file" + i))).isEqualTo(String.valueOf(i));
+        }
+    }
+
+    /// Sets the path of the next entry. The output stream can do this itself, but is very slow for long paths.
+    private void addTarPaxPath(TarArchiveOutputStream tar, String path) {
+        addTarPaxHeader(tar, TarConstants.LF_PAX_EXTENDED_HEADER_LC, paxRecord("path", path));
+    }
+
+    @Test
+    void testExtract_PreservesSmallHighlyCompressibleTarFile() {
+        int size = 8 * 1024 * 1024;
+
+        testExtract_PreservesTarGz(tar -> addTarEntry(tar, "toolfetch/zeros", TarConstants.LF_NORMAL, new byte[0], size));
+
+        assertThat(tempDir.resolve("zeros")).hasBinaryContent(new byte[size]);
+    }
+
+    private void testExtract_PreservesTarGz(Consumer<TarArchiveOutputStream> tarEntries) {
+        Path archive = tempDir.resolve("toolfetch.tar.gz");
+        createTarGz(archive, tarEntries);
+
+        extractTestArchive(archive);
+
+        testLogListAppenderSteps.assertNoErrorNoWarn();
     }
 
 }
