@@ -87,10 +87,14 @@
         <!-- GraalVM JDK: also update in jreleaser.yml -->
         <!-- https://docs.oracle.com/en/graalvm/jdk/25/docs/release-notes -->
         <graalvm-jdk.version>${maven.compiler.release}</graalvm-jdk.version>
-        <!-- curl -s https://download.oracle.com/graalvm/25/latest/graalvm-jdk-25_linux-x64_bin.tar.gz.sha256 -->
-        <graalvm-jdk.sha256.linux-amd64>76007c309f821aaf435bce63162ea0395587fc77350801c81643fe7feea37276</graalvm-jdk.sha256.linux-amd64>
-        <!-- curl -s https://download.oracle.com/graalvm/25/latest/graalvm-jdk-25_linux-aarch64_bin.tar.gz.sha256 -->
-        <graalvm-jdk.sha256.linux-arm64>7031aead8da4c6a7816c4e2be4eabfddaf7f4abcfe8e5f16134c4da69a5e70de</graalvm-jdk.sha256.linux-arm64>
+        <!-- 25.0.5.1: curl -s -o /dev/null -D - https://api.sdkman.io/2/broker/download/java/25.0.5.1-graal/linuxx64 | grep -i location: -->
+        <graalvm-jdk.artifact.linux-amd64>3463261B18A64C2A9362B37B7B3CE4A2</graalvm-jdk.artifact.linux-amd64>
+        <!-- curl -sIL "$(curl -s -o /dev/null -w '%{redirect_url}' https://api.sdkman.io/2/broker/download/java/25.0.5.1-graal/linuxx64)" | grep -i opc-meta-content-sha256: -->
+        <graalvm-jdk.sha256.linux-amd64>b3505b8e8f73726885044820f7de593c7b0273c691286655cdb7ece2a23ad75a</graalvm-jdk.sha256.linux-amd64>
+        <!-- 25.0.5.1: curl -s -o /dev/null -D - https://api.sdkman.io/2/broker/download/java/25.0.5.1-graal/linuxarm64 | grep -i location: -->
+        <graalvm-jdk.artifact.linux-arm64>9ECF73F3B5474400B4A1441B688B1438</graalvm-jdk.artifact.linux-arm64>
+        <!-- curl -sIL "$(curl -s -o /dev/null -w '%{redirect_url}' https://api.sdkman.io/2/broker/download/java/25.0.5.1-graal/linuxarm64)" | grep -i opc-meta-content-sha256: -->
+        <graalvm-jdk.sha256.linux-arm64>a851787f392e43da695531cd3fc6b889cfa7d1b9d71503c9e6adbfcdafd0c83d</graalvm-jdk.sha256.linux-arm64>
 
         <!-- GitHub Actions -->
         <!-- https://github.com/anchore/syft/releases -->
@@ -479,13 +483,13 @@
                                         <jdk>
                                             <name>graalvm-linux-amd64</name>
                                             <platform>linux-x86_64</platform>
-                                            <url>https://download.oracle.com/graalvm/${maven.compiler.release}/latest/graalvm-jdk-${graalvm-jdk.version}_linux-x64_bin.tar.gz</url>
+                                            <url>https://gds.oracle.com/api/20220101/artifacts/${graalvm-jdk.artifact.linux-amd64}/content#/graalvm-jdk-${graalvm-jdk.version}_linux-x64_bin.tar.gz</url>
                                             <checksum>${graalvm-jdk.sha256.linux-amd64}</checksum>
                                         </jdk>
                                         <jdk>
                                             <name>graalvm-linux-arm64</name>
                                             <platform>linux-aarch64</platform>
-                                            <url>https://download.oracle.com/graalvm/${maven.compiler.release}/latest/graalvm-jdk-${graalvm-jdk.version}_linux-aarch64_bin.tar.gz</url>
+                                            <url>https://gds.oracle.com/api/20220101/artifacts/${graalvm-jdk.artifact.linux-arm64}/content#/graalvm-jdk-${graalvm-jdk.version}_linux-aarch64_bin.tar.gz</url>
                                             <checksum>${graalvm-jdk.sha256.linux-arm64}</checksum>
                                         </jdk>
                                     </jdks>
