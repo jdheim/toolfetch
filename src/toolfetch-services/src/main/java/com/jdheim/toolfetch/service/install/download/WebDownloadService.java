@@ -11,7 +11,9 @@ import static com.jdheim.toolfetch.service.info.ToolFetchInfo.VERSION;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.net.ProtocolException;
 import java.net.URI;
+import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
@@ -19,6 +21,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.util.List;
 import com.jdheim.toolfetch.logging.ToolFetchLogger;
 import com.jdheim.toolfetch.model.Configuration;
 import com.jdheim.toolfetch.model.http.Http;
@@ -34,6 +37,7 @@ import com.jdheim.toolfetch.service.install.resolve.UriTransformer;
 import com.jdheim.toolfetch.service.log.LogHelper;
 import com.jdheim.toolfetch.service.util.PathHelper;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.jspecify.annotations.Nullable;
 
 public class WebDownloadService implements DownloadService {
@@ -66,8 +70,13 @@ public class WebDownloadService implements DownloadService {
         }
         Path destinationPath = destinationResolver.resolve(configuration, tool);
         boolean isUpdateMode = Files.exists(destinationPath);
+        HttpClient httpClient = createHttpClient(configuration, tool);
+        if (httpClient == null) {
+            cleanup(configuration, tool, isUpdateMode);
+            return null;
+        }
         try {
-            return download(configuration, tool, toolUri);
+            return download(httpClient, configuration, tool, toolUri);
         } catch (UnsafeArchiveNameException e) {
             throw e;
         } catch (Exception e) {
@@ -80,10 +89,21 @@ public class WebDownloadService implements DownloadService {
         }
     }
 
-    private @Nullable Path download(Configuration configuration, Tool tool, URI toolUri) throws IOException,
-            InterruptedException {
-        HttpResponse<InputStream> httpResponse = ToolFetchHttpClient.getInstance(configuration)
-                .send(buildHttpRequest(configuration, toolUri), HttpResponse.BodyHandlers.ofInputStream());
+    /// Always logs the failure details, unlike [#logException]: the tool URL is not used yet,
+    /// and the details say what is wrong in the HTTP configuration
+    private @Nullable HttpClient createHttpClient(Configuration configuration, Tool tool) {
+        try {
+            return ToolFetchHttpClient.getInstance(configuration);
+        } catch (Exception e) {
+            LOGGER.log(e, "download.exception", tool.id());
+            return null;
+        }
+    }
+
+    private @Nullable Path download(HttpClient httpClient, Configuration configuration, Tool tool, URI toolUri) throws
+            IOException, InterruptedException {
+        HttpResponse<InputStream> httpResponse = httpClient.send(buildHttpRequest(configuration, toolUri),
+                HttpResponse.BodyHandlers.ofInputStream());
         int statusCode = httpResponse.statusCode();
         if (isNotOK(statusCode)) {
             LOGGER.log("download.response-failed", statusCode, tool.id());
@@ -154,7 +174,7 @@ public class WebDownloadService implements DownloadService {
 
     private void downloadFromResponseBody(HttpResponse<InputStream> httpResponse, URI toolUri, Path archivePath) throws
             IOException {
-        LOGGER.log("download.started", toolUri, archivePath);
+        LOGGER.log("download.started", withoutCredentials(toolUri), archivePath);
         long startTime = System.nanoTime();
         try (InputStream inputStream = httpResponse.body()) {
             Files.copy(inputStream, archivePath, StandardCopyOption.REPLACE_EXISTING);
@@ -164,8 +184,26 @@ public class WebDownloadService implements DownloadService {
         }
     }
 
+    private String withoutCredentials(URI uri) {
+        String authority = uri.getRawAuthority();
+        String hostAndPort = authority.substring(authority.lastIndexOf('@') + 1);
+        return "%s://%s%s".formatted(uri.getScheme(), hostAndPort, uri.getRawPath());
+    }
+
     private void logException(Exception exception, Tool tool) {
-        LOGGER.log(exception, "download.exception", tool.id());
+        List<Throwable> chain = ExceptionUtils.getThrowableList(exception);
+        if (chain.stream().anyMatch(this::canQuoteUrl)) {
+            LOGGER.log("download.exception-details-hidden", chain.getLast().getClass().getName(), tool.id());
+        } else {
+            LOGGER.log(exception, "download.exception", tool.id());
+        }
+    }
+
+    /// The JDK client quotes URLs and response headers, which can contain credentials, in the messages of these exception types.
+    /// Without a message there is nothing to hide: an unknown host is an [IllegalArgumentException] with no message.
+    private boolean canQuoteUrl(Throwable throwable) {
+        return throwable.getMessage() != null
+                && (throwable instanceof IllegalArgumentException || throwable instanceof ProtocolException);
     }
 
     private void cleanup(Configuration configuration, Tool tool, boolean isUpdateMode) {

@@ -13,6 +13,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.PatternLayout;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.ThrowableProxyUtil;
 import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
@@ -61,6 +62,25 @@ public class TestLogListAppenderSteps extends ListAppender<ILoggingEvent>
         });
         assertThat(list).filteredOn(event -> event.getLevel().isGreaterOrEqual(Level.INFO))
                 .allSatisfy(event -> assertThat(event.getThrowableProxy()).isNull());
+    }
+
+    public void assertNoExceptionLogged() {
+        assertDebugCaptured();
+        assertThat(list).allSatisfy(event -> assertThat(event.getThrowableProxy()).isNull());
+    }
+
+    /// Checks the messages and the stack traces, with all causes and suppressed exceptions, at every level
+    public void assertNotLogged(String text) {
+        assertDebugCaptured();
+        assertThat(list).isNotEmpty().allSatisfy(event -> {
+            assertThat(event.getFormattedMessage()).doesNotContain(text);
+            assertThat(ThrowableProxyUtil.asString(event.getThrowableProxy())).doesNotContain(text);
+        });
+    }
+
+    /// Without DEBUG events, a check that something is not logged would miss the stack traces
+    private void assertDebugCaptured() {
+        assertThat(((Logger) LoggerFactory.getLogger("com.jdheim")).isDebugEnabled()).isTrue();
     }
 
     public void assertNoErrorNoWarn() {

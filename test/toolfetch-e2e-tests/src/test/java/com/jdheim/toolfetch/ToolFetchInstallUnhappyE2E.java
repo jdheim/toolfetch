@@ -171,4 +171,35 @@ class ToolFetchInstallUnhappyE2E extends ToolFetchTestBase {
         assertNoMatch(execResult, "victim");
     }
 
+    @Test
+    void testCredentialsInUrlsAreNotLogged(WireMockRuntimeInfo wmRuntimeInfo) throws Exception {
+        Path destination = tempDir.resolve("tools");
+        stubFor(get("/download/toolfetch.zip?token=fake-secret").willReturn(
+                aResponse().withBody(createZip(zaos -> addZipEntryFile(zaos, "test1.txt", "Install Test 1")))));
+        String host = "localhost:" + wmRuntimeInfo.getHttpPort();
+        Configuration configuration = configuration().destination(destination.toString())
+                .addTools(tool().id("unusable").url("http://user:fake-secret@my_host/unusable.zip?token=fake-secret"),
+                        tool().id("toolfetch")
+                                .url("http://user:fake-secret@%s/download/toolfetch.zip?token=fake-secret".formatted(host)))
+                .build();
+        Path configPath = tempDir.resolve("toolfetch.yaml");
+        ConfigurationSteps.saveToConfigFile(configuration, configPath);
+
+        ExecResult execResult = execute("install", "--config", configPath.toString(), "--log-dir",
+                tempDir.resolve("logs").toString());
+
+        assertThat(execResult.exitCode()).isEqualTo(CommandLine.ExitCode.OK);
+        assertThat(destination.resolve("toolfetch").resolve("test1.txt")).hasContent("Install Test 1");
+        assertOneMatch(execResult, "[%s] Download failed: \"java.lang.IllegalArgumentException\". ".formatted(LogLevel.WARN)
+                + "The tool URL, a redirect or the server response is invalid. "
+                + "Details are hidden because they can contain credentials. Skipping tool: unusable");
+        assertOneMatch(execResult, "Downloading http://%s/download/toolfetch.zip to ".formatted(host));
+        assertNoMatch(execResult, "fake-secret");
+        if (runtimeModeNativeImage()) {
+            assertThat(tempDir.resolve("logs").resolve("toolfetch.log")).content()
+                    .contains("Skipping tool: unusable")
+                    .doesNotContain("fake-secret");
+        }
+    }
+
 }

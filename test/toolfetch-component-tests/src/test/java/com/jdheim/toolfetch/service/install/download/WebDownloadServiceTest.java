@@ -15,6 +15,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static com.jdheim.toolfetch.builder.TestConfigurationBuilder.configuration;
 import static com.jdheim.toolfetch.builder.TestHttpBuilder.http;
 import static com.jdheim.toolfetch.builder.TestToolBuilder.tool;
+import static com.jdheim.toolfetch.builder.TestTrustStoreBuilder.trustStore;
 import static com.jdheim.toolfetch.step.archive.ArchiveSteps.addZipEntryFile;
 import static com.jdheim.toolfetch.step.archive.ArchiveSteps.createZip;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,12 +31,17 @@ import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.ConnectException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ProtocolException;
+import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.nio.channels.UnresolvedAddressException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -44,6 +50,9 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import javax.net.ssl.SSLException;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.github.tomakehurst.wiremock.common.ContentTypes;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
@@ -51,6 +60,7 @@ import com.jdheim.toolfetch.builder.TestHttpBuilder;
 import com.jdheim.toolfetch.logging.LogLevel;
 import com.jdheim.toolfetch.logging.LogMarker;
 import com.jdheim.toolfetch.model.Configuration;
+import com.jdheim.toolfetch.model.http.ssl.truststore.TrustStore;
 import com.jdheim.toolfetch.model.tool.Tool;
 import com.jdheim.toolfetch.service.exception.UnsafeArchiveNameException;
 import com.jdheim.toolfetch.service.install.download.http.ToolFetchHttpClient;
@@ -65,6 +75,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
@@ -74,6 +85,10 @@ import org.mockito.MockedStatic;
 class WebDownloadServiceTest {
 
     private static final String CONTENT_DISPOSITION_HEADER = "Content-Disposition";
+
+    private static final String FAKE_SECRET = "fake-secret";
+
+    private static final String URL_WITH_FAKE_SECRET = "https://user:fake-secret@example.com/toolfetch.zip?token=fake-secret";
 
     WebDownloadService webDownloadService;
 
@@ -432,6 +447,260 @@ class WebDownloadServiceTest {
         }
 
         assertThat(httpRequest.getValue().timeout()).hasValue(expectedRequestTimeout);
+    }
+
+    @Test
+    void testDownload_CredentialsInUrl(WireMockRuntimeInfo wmRuntimeInfo) {
+        String mockUrl = "/download/toolfetch.zip?token=fake-secret&os=linux";
+        int httpPort = wmRuntimeInfo.getHttpPort();
+        Configuration configuration = buildConfiguration(
+                "http://user:fake-secret@localhost:%d%s#fake-secret".formatted(httpPort, mockUrl));
+        stubWireMockToServeZip(mockUrl);
+
+        Path path = webDownloadService.download(configuration, configuration.tools().getFirst());
+
+        verify(1, getRequestedFor(urlEqualTo(mockUrl)));
+        assertThat(path).isRegularFile();
+        assertThat(testLogListAppenderSteps.messages()).contains(
+                "Downloading http://localhost:%d/download/toolfetch.zip to %s".formatted(httpPort, path));
+        testLogListAppenderSteps.assertNotLogged(FAKE_SECRET);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "https://example.com/toolfetch.zip, https://example.com/toolfetch.zip",
+            "https://example.com/toolfetch.zip?token=fake-secret, https://example.com/toolfetch.zip",
+            "https://example.com/toolfetch.zip#fake-secret, https://example.com/toolfetch.zip",
+            "https://fake-secret@example.com:8443/toolfetch.zip, https://example.com:8443/toolfetch.zip",
+            "https://user:fake-secret%40@[::1]:8443/a%2Fb@c/toolfetch.zip, https://[::1]:8443/a%2Fb@c/toolfetch.zip",
+            "https://user:fake-secret@example.com?token=fake-secret, https://example.com"
+    })
+    void testDownload_LogsUrlWithoutCredentials(String url, String expectedUrl) throws Exception {
+        Configuration configuration = buildConfiguration(url);
+        HttpClient mockHttpClient = mock();
+        HttpResponse<Object> mockHttpResponse = mock();
+        when(mockHttpClient.send(any(), any())).thenReturn(mockHttpResponse);
+        when(mockHttpResponse.statusCode()).thenReturn(200);
+        when(mockHttpResponse.headers()).thenReturn(HttpHeaders.of(
+                Map.of(CONTENT_DISPOSITION_HEADER, List.of("attachment; filename=toolfetch.zip")), (_, _) -> true));
+        when(mockHttpResponse.body()).thenReturn(InputStream.nullInputStream());
+
+        Path path = downloadWithMockClient(configuration, mockHttpClient);
+
+        assertThat(path).isRegularFile();
+        assertThat(testLogListAppenderSteps.messages()).contains("Downloading %s to %s".formatted(expectedUrl, path));
+        testLogListAppenderSteps.assertNotLogged(FAKE_SECRET);
+    }
+
+    /// Uses the real JDK client and expects no exception type, so it fails if a JDK update quotes the URL in another one
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "http://%41/toolfetch.zip?token=fake-secret",
+            "http:///toolfetch.zip?token=fake-secret",
+            "http://user:fake-secret@my_host/toolfetch.zip",
+            "http://user:fake-secret@localhost:99999999999/toolfetch.zip",
+            "http://user:p@fake-secret@localhost/toolfetch.zip",
+            "http://user:fake-secret?@localhost/toolfetch.zip"
+    })
+    void testDownload_UnusableHostDoesNotLogCredentials(String url) {
+        Configuration configuration = buildConfiguration(url);
+
+        assertFailedWithoutCredentials(configuration);
+    }
+
+    /// Uses the real JDK client and expects no exception type, so it fails if a JDK update quotes the URL in another one
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "http://user:fake-secret@localhost/tool fetch.zip",
+            "http://localhost/%zz?token=fake-secret",
+            "http://localhost/\u001B[31m?token=fake-secret",
+            "http://localhost/\u009B31m?token=fake-secret",
+            "http://user:fake-secret@my_host/toolfetch.zip",
+            "http:///toolfetch.zip?token=fake-secret"
+    })
+    void testDownload_BrokenRedirectDoesNotLogCredentials(String location) throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/download", exchange -> {
+            exchange.getResponseHeaders().add("Location", location);
+            respond(exchange, 302);
+        });
+        server.start();
+        try {
+            assertFailedWithoutCredentials(
+                    buildConfiguration("http", "/download/toolfetch.zip", server.getAddress().getPort()));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    private void assertFailedWithoutCredentials(Configuration configuration) {
+        Tool tool = configuration.tools().getFirst();
+
+        Path path = webDownloadService.download(configuration, tool);
+
+        assertThat(path).isNull();
+        assertThat(tempDir.resolve(tool.id())).doesNotExist();
+        assertThat(testLogListAppenderSteps.messages()).filteredOn(message -> message.startsWith("Download failed: "))
+                .singleElement().asString().endsWith("Skipping tool: " + tool.id());
+        testLogListAppenderSteps.assertNotLogged(FAKE_SECRET);
+    }
+
+    @Test
+    void testDownload_RedirectTargetIsNotLogged(WireMockRuntimeInfo wmRuntimeInfo) {
+        String redirectUrl = "/mirror/toolfetch.zip?token=fake-secret";
+        Configuration configuration = buildConfiguration("http", "/download/toolfetch.zip", wmRuntimeInfo.getHttpPort());
+        stubFor(get("/download/toolfetch.zip").willReturn(aResponse().withStatus(302).withHeader("Location", redirectUrl)));
+        stubWireMockToServeZip(redirectUrl);
+
+        Path path = webDownloadService.download(configuration, configuration.tools().getFirst());
+
+        verify(1, getRequestedFor(urlEqualTo(redirectUrl)));
+        assertThat(path).isRegularFile();
+        testLogListAppenderSteps.assertNotLogged(FAKE_SECRET);
+    }
+
+    @Test
+    void testDownload_HidesIllegalArgumentException() throws Exception {
+        testDownload_HidesExceptionDetails(new IllegalArgumentException("unsupported URI " + URL_WITH_FAKE_SECRET),
+                "java.lang.IllegalArgumentException");
+    }
+
+    @Test
+    void testDownload_HidesProtocolException() throws Exception {
+        testDownload_HidesExceptionDetails(new ProtocolException("Invalid status line: " + URL_WITH_FAKE_SECRET),
+                "java.net.ProtocolException");
+    }
+
+    @Test
+    void testDownload_HidesCauseWithUrl() throws Exception {
+        URISyntaxException rootCause = new URISyntaxException(URL_WITH_FAKE_SECRET, "Illegal character in path");
+        IllegalArgumentException cause = new IllegalArgumentException(rootCause.getMessage(), rootCause);
+        testDownload_HidesExceptionDetails(new IOException(cause.getMessage(), cause), "java.net.URISyntaxException");
+    }
+
+    private void testDownload_HidesExceptionDetails(Exception exception, String expectedType) throws Exception {
+        Configuration configuration = buildConfiguration(URL_WITH_FAKE_SECRET);
+
+        assertThat(downloadWithMockClient(configuration, failingHttpClient(exception))).isNull();
+
+        assertOnlyWarning("Download failed: \"%s\". The tool URL, a redirect or the server response is invalid. "
+                .formatted(expectedType)
+                + "Details are hidden because they can contain credentials. Skipping tool: toolfetch");
+        testLogListAppenderSteps.assertNoExceptionLogged();
+        testLogListAppenderSteps.assertNotLogged(FAKE_SECRET);
+    }
+
+    @Test
+    void testDownload_ConnectionRefusedKeepsDetails() throws IOException {
+        Configuration configuration = buildConfiguration("http", "/toolfetch.zip?token=fake-secret", closedPort());
+
+        assertThat(webDownloadService.download(configuration, configuration.tools().getFirst())).isNull();
+
+        assertDetailsLogged(ConnectException.class, "");
+    }
+
+    /// The server must be started: stopping one that never ran leaves its port open
+    private int closedPort() throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.start();
+        server.stop(0);
+        return server.getAddress().getPort();
+    }
+
+    @Test
+    void testDownload_TlsToPlainPortKeepsDetails(WireMockRuntimeInfo wmRuntimeInfo) {
+        Configuration configuration = buildConfiguration("https", "/toolfetch.zip?token=fake-secret",
+                wmRuntimeInfo.getHttpPort());
+
+        assertThat(webDownloadService.download(configuration, configuration.tools().getFirst())).isNull();
+
+        assertDetailsLogged(SSLException.class, "Unrecognized SSL message, plaintext connection?");
+    }
+
+    /// The JDK client reports an unknown host with an [UnresolvedAddressException]: an [IllegalArgumentException] without a message
+    @Test
+    void testDownload_UnknownHostKeepsDetails() throws Exception {
+        ConnectException exception = new ConnectException();
+        exception.initCause(new UnresolvedAddressException());
+
+        assertThat(downloadWithMockClient(buildConfiguration(URL_WITH_FAKE_SECRET), failingHttpClient(exception))).isNull();
+
+        assertDetailsLogged(ConnectException.class, "");
+    }
+
+    @Test
+    void testDownload_TimeoutKeepsDetails() throws Exception {
+        HttpTimeoutException exception = new HttpTimeoutException("request timed out");
+
+        assertThat(downloadWithMockClient(buildConfiguration(URL_WITH_FAKE_SECRET), failingHttpClient(exception))).isNull();
+
+        assertDetailsLogged(HttpTimeoutException.class, "request timed out");
+    }
+
+    @Test
+    void testDownload_HttpClientCreationFailureKeepsDetails() {
+        testDownload_HttpClientCreationFailure();
+
+        assertThat(testLogListAppenderSteps.messages()).contains("Removing " + tempDir.resolve("toolfetch"));
+        assertThat(tempDir).isEmptyDirectory();
+    }
+
+    @Test
+    void testDownload_HttpClientCreationFailureKeepsInstalledTool() throws IOException {
+        Files.writeString(Files.createDirectory(tempDir.resolve("toolfetch")).resolve("tool.txt"), "installed");
+        Map<String, String> initialTree = FileSteps.readTree(tempDir);
+
+        testDownload_HttpClientCreationFailure();
+
+        assertThat(FileSteps.readTree(tempDir)).isEqualTo(initialTree);
+    }
+
+    /// The client is mocked because other tests can already have created the singleton, which ignores a new TrustStore path.
+    /// The exception is the real one
+    private void testDownload_HttpClientCreationFailure() {
+        TrustStore trustStore = trustStore().path("${TOOLFETCH_TEST_UNSET}/cacerts").build();
+        Configuration configuration = buildConfiguration(URL_WITH_FAKE_SECRET);
+
+        Path path;
+        try (MockedStatic<ToolFetchHttpClient> toolfetchHttpClient = mockStatic()) {
+            toolfetchHttpClient.when(() -> ToolFetchHttpClient.getInstance(configuration))
+                    .thenAnswer(_ -> trustStore.resolvedPath());
+            path = webDownloadService.download(configuration, configuration.tools().getFirst());
+        }
+
+        assertThat(path).isNull();
+        assertDetailsLogged(IllegalArgumentException.class,
+                "Environment variable \"TOOLFETCH_TEST_UNSET\" is not set (referenced in \"${TOOLFETCH_TEST_UNSET}/cacerts\")");
+    }
+
+    private void assertDetailsLogged(Class<? extends Exception> exceptionType, String exceptionMessage) {
+        assertOnlyWarning("Download failed: \"%s: %s\". Skipping tool: toolfetch".formatted(exceptionType.getName(),
+                exceptionMessage));
+        testLogListAppenderSteps.assertExceptionLogged(exceptionType);
+        testLogListAppenderSteps.assertNotLogged(FAKE_SECRET);
+    }
+
+    private void assertOnlyWarning(String message) {
+        assertThat(testLogListAppenderSteps.list).filteredOn(event -> event.getLevel() == Level.WARN)
+                .extracting(ILoggingEvent::getFormattedMessage)
+                .containsExactly(message);
+    }
+
+    private HttpClient failingHttpClient(Exception exception) throws Exception {
+        HttpClient mockHttpClient = mock();
+        when(mockHttpClient.send(any(), any())).thenThrow(exception);
+        return mockHttpClient;
+    }
+
+    private @Nullable Path downloadWithMockClient(Configuration configuration, HttpClient mockHttpClient) {
+        try (MockedStatic<ToolFetchHttpClient> toolfetchHttpClient = mockStatic()) {
+            toolfetchHttpClient.when(() -> ToolFetchHttpClient.getInstance(configuration)).thenReturn(mockHttpClient);
+            return webDownloadService.download(configuration, configuration.tools().getFirst());
+        }
+    }
+
+    private Configuration buildConfiguration(String url) {
+        return configuration().destination(tempDir.toString()).addTool(tool().url(url)).build();
     }
 
     private Configuration buildConfiguration(String scheme, String mockUrl, int httpPort) {
