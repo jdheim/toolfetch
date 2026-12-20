@@ -6,11 +6,10 @@
 package com.jdheim.toolfetch.service.install.extract;
 
 import java.nio.file.Path;
-import com.jdheim.toolfetch.model.Configuration;
 import com.jdheim.toolfetch.model.tool.Tool;
 
 public interface ExtractService {
 
-    void extract(Configuration configuration, Tool tool, Path archivePath);
+    void extract(Tool tool, Path archivePath, Path destinationPath);
 
 }

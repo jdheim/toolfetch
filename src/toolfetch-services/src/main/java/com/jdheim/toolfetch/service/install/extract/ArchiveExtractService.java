@@ -10,7 +10,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import com.jdheim.toolfetch.logging.ToolFetchLogger;
-import com.jdheim.toolfetch.model.Configuration;
 import com.jdheim.toolfetch.model.tool.Tool;
 import com.jdheim.toolfetch.service.exception.SkippedArchiveException;
 import com.jdheim.toolfetch.service.install.extract.model.ArchiveWithCompressorInputStream;
@@ -46,12 +45,7 @@ public class ArchiveExtractService implements ExtractService {
     }
 
     @Override
-    public void extract(Configuration configuration, Tool tool, Path archivePath) {
-        Path destinationPath = archivePath.getParent();
-        if (destinationPath == null) {
-            LOGGER.log("archive-extract.destination-not-found", tool.id());
-            return;
-        }
+    public void extract(Tool tool, Path archivePath, Path destinationPath) {
         try {
             extract(archivePath, destinationPath);
             cleanup(archivePath, destinationPath);

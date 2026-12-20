@@ -8,11 +8,15 @@ package com.jdheim.toolfetch.service.install.resolve;
 import java.io.InputStream;
 import java.net.URLDecoder;
 import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import com.jdheim.toolfetch.logging.ToolFetchLogger;
+import com.jdheim.toolfetch.service.exception.UnsafeArchiveNameException;
 import com.jdheim.toolfetch.service.util.CharacterConstants;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
@@ -33,18 +37,29 @@ public class ArchiveNameResolver implements FileNameResolver {
     private static final Pattern FILENAME_PATTERN = Pattern.compile("filename\\s?=\\s?\"?([^\";]++)\"?",
             Pattern.CASE_INSENSITIVE);
 
+    private static final Pattern PATH_SEPARATOR_OR_CONTROL_CHARACTER_PATTERN = Pattern.compile("[/\\\\\\p{Cc}]");
+
     private static String escapePlusBeforeUrlDecode(String fileName) {
         return fileName.replace("+", "%2B");
     }
 
     @Override
     public String resolve(HttpResponse<InputStream> httpResponse) {
-        return httpResponse.headers()
+        String archiveName = httpResponse.headers()
                 .firstValue(CONTENT_DISPOSITION_HEADER)
                 .filter(contentDisposition -> Strings.CI.startsWith(contentDisposition, CONTENT_DISPOSITION_HEADER_PREFIX))
                 .map(this::resolveFromHeader)
                 .filter(StringUtils::isNotEmpty)
                 .orElseGet(() -> resolveFromUri(httpResponse));
+        if (isUnsafe(archiveName)) {
+            throw new UnsafeArchiveNameException();
+        }
+        return archiveName;
+    }
+
+    private boolean isUnsafe(String archiveName) {
+        return archiveName.equals(".") || archiveName.equals("..")
+                || PATH_SEPARATOR_OR_CONTROL_CHARACTER_PATTERN.matcher(archiveName).find();
     }
 
     String resolveFromHeader(String contentDisposition) {
@@ -89,10 +104,21 @@ public class ArchiveNameResolver implements FileNameResolver {
     }
 
     private String decodeHeaderFileName(String fileName, Charset charset) {
+        String utf8FileName = decodeRawUtf8(fileName);
         try {
-            return URLDecoder.decode(escapePlusBeforeUrlDecode(fileName), charset);
+            return URLDecoder.decode(escapePlusBeforeUrlDecode(utf8FileName), charset);
         } catch (IllegalArgumentException _) {
             LOGGER.log("archive-name.header-invalid-percent-encoding", CONTENT_DISPOSITION_HEADER);
+            return utf8FileName;
+        }
+    }
+
+    private String decodeRawUtf8(String fileName) {
+        try {
+            // The JDK HTTP client decodes header bytes as ISO-8859-1
+            ByteBuffer headerBytes = StandardCharsets.ISO_8859_1.newEncoder().encode(CharBuffer.wrap(fileName));
+            return StandardCharsets.UTF_8.newDecoder().decode(headerBytes).toString();
+        } catch (CharacterCodingException _) {
             return fileName;
         }
     }

@@ -18,8 +18,10 @@ import static com.jdheim.toolfetch.builder.TestToolBuilder.tool;
 import static com.jdheim.toolfetch.step.archive.ArchiveSteps.addZipEntryFile;
 import static com.jdheim.toolfetch.step.archive.ArchiveSteps.createZip;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentCaptor.captor;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -28,12 +30,19 @@ import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.http.HttpClient;
 import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import com.github.tomakehurst.wiremock.common.ContentTypes;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
@@ -43,8 +52,12 @@ import com.jdheim.toolfetch.logging.LogLevel;
 import com.jdheim.toolfetch.logging.LogMarker;
 import com.jdheim.toolfetch.model.Configuration;
 import com.jdheim.toolfetch.model.tool.Tool;
+import com.jdheim.toolfetch.service.exception.UnsafeArchiveNameException;
 import com.jdheim.toolfetch.service.install.download.http.ToolFetchHttpClient;
+import com.jdheim.toolfetch.step.file.FileSteps;
 import com.jdheim.toolfetch.step.log.TestLogListAppenderSteps;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -217,6 +230,112 @@ class WebDownloadServiceTest {
                 "Downloading %s to %s".formatted(tool.url(), archivePath));
     }
 
+    /// WireMock answers a path with %2F with HTTP 400, so the JDK server serves this redirect
+    @Test
+    void testDownload_UnsafeArchiveNameAfterRedirect() throws IOException {
+        String redirectUrl = "/mirror/..%2F..%2Foutside.zip";
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/download", exchange -> {
+            exchange.getResponseHeaders().add("Location", redirectUrl);
+            respond(exchange, 302);
+        });
+        server.createContext("/mirror", exchange -> respond(exchange, 200));
+        server.start();
+        try {
+            Configuration configuration = configuration().destination(tempDir.resolve("tools").toString())
+                    .addTool(tool().url("http://localhost:%d/download/toolfetch.zip".formatted(server.getAddress().getPort())))
+                    .build();
+            Tool tool = configuration.tools().getFirst();
+
+            assertThatThrownBy(() -> webDownloadService.download(configuration, tool)).isInstanceOf(
+                    UnsafeArchiveNameException.class);
+        } finally {
+            server.stop(0);
+        }
+
+        assertThat(tempDir).isEmptyDirectory();
+    }
+
+    /// The JDK server sends each header character as one byte, so the name travels as raw UTF-8. The archive path is stubbed
+    /// because a non-ASCII path is invalid on a JVM with an ASCII path encoding
+    @Test
+    void testDownload_RawUtf8ArchiveName() throws IOException {
+        String archiveName = "工具.zip";
+        String rawUtf8ArchiveName = new String(archiveName.getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1);
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/download", exchange -> {
+            exchange.getResponseHeaders()
+                    .add(CONTENT_DISPOSITION_HEADER, "attachment; filename=\"%s\"".formatted(rawUtf8ArchiveName));
+            respond(exchange, 200);
+        });
+        server.start();
+        try {
+            Configuration configuration = buildConfiguration("http", "/download/toolfetch.zip", server.getAddress().getPort());
+            Tool tool = configuration.tools().getFirst();
+            Path destinationPath = tempDir.resolve(tool.id());
+            Path archivePath = destinationPath.resolve("resolved.zip");
+            webDownloadService = spy(webDownloadService);
+            doReturn(archivePath).when(webDownloadService).resolveArchivePath(destinationPath, archiveName);
+
+            Path path = webDownloadService.download(configuration, tool);
+
+            assertThat(path).isEqualTo(archivePath).isRegularFile();
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    private void respond(HttpExchange exchange, int statusCode) throws IOException {
+        try (exchange) {
+            exchange.sendResponseHeaders(statusCode, -1);
+        }
+    }
+
+    /// CESU-8 can encode a lone surrogate. It is not a control character, but no path can contain it
+    @Test
+    void testDownload_ArchiveNameIsNotValidPath(WireMockRuntimeInfo wmRuntimeInfo) throws IOException {
+        String mockUrl = "/download/toolfetch.zip";
+        Configuration configuration = buildConfiguration("http", mockUrl, wmRuntimeInfo.getHttpPort());
+        Tool tool = configuration.tools().getFirst();
+        stubWireMockToServeZip(mockUrl, "attachment; filename*=CESU-8''%ED%A0%80.zip");
+        Files.writeString(Files.createDirectory(tempDir.resolve(tool.id())).resolve("tool.txt"), "installed");
+        Files.writeString(Files.createDirectory(tempDir.resolve(tool.id() + ".bak")).resolve("tool.txt"), "backup");
+        Map<String, String> initialTree = FileSteps.readTree(tempDir);
+
+        assertThatThrownBy(() -> webDownloadService.download(configuration, tool)).isInstanceOf(UnsafeArchiveNameException.class);
+
+        assertThat(FileSteps.readTree(tempDir)).isEqualTo(initialTree);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"../x.zip", "/abs.zip", "a/b", "a/../../x.zip", ".", "..", ""})
+    void testResolveArchivePath_RejectsPathOutsideDestination(String archiveName) {
+        Path destinationPath = tempDir.resolve("toolfetch");
+
+        assertThatThrownBy(() -> webDownloadService.resolveArchivePath(destinationPath, archiveName)).isInstanceOf(
+                UnsafeArchiveNameException.class);
+    }
+
+    @Test
+    void testResolveArchivePath_RejectsInvalidPath() {
+        assertThatThrownBy(() -> webDownloadService.resolveArchivePath(tempDir, "\uD800")).isInstanceOf(
+                UnsafeArchiveNameException.class).hasCauseInstanceOf(InvalidPathException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"toolfetch.zip", "a..b.zip", "..tool.zip", "tool fetch+{}.zip"})
+    void testResolveArchivePath_AcceptsPlainName(String archiveName) {
+        Path parentTraversal = tempDir.resolve("other", "..", "toolfetch");
+
+        for (Path destinationPath : List.of(tempDir.resolve("toolfetch"), parentTraversal, Path.of("toolfetch"), Path.of(""),
+                Path.of("..", "toolfetch"))) {
+            Path archivePath = webDownloadService.resolveArchivePath(destinationPath, archiveName);
+
+            assertThat(archivePath).isEqualTo(destinationPath.resolve(archiveName));
+        }
+        assertThat(tempDir).isEmptyDirectory();
+    }
+
     @Test
     void testDownload_IOException(WireMockRuntimeInfo wmRuntimeInfo) throws Exception {
         String mockUrl = "/download/toolfetch.zip";
@@ -224,7 +343,7 @@ class WebDownloadServiceTest {
         Tool tool = configuration.tools().getFirst();
         stubWireMockToServeZip(mockUrl);
         webDownloadService = spy(webDownloadService);
-        doThrow(new IOException("I/O error occurred")).when(webDownloadService).createDirectories(configuration, tool);
+        doThrow(new IOException("I/O error occurred")).when(webDownloadService).createDirectories(tempDir.resolve(tool.id()));
 
         Path path = webDownloadService.download(configuration, tool);
 

@@ -5,8 +5,9 @@
 
 package com.jdheim.toolfetch.service.install.extract;
 
-import static com.jdheim.toolfetch.builder.TestConfigurationBuilder.configuration;
 import static com.jdheim.toolfetch.builder.TestToolBuilder.tool;
+import static com.jdheim.toolfetch.step.archive.ArchiveSteps.addZipEntryFile;
+import static com.jdheim.toolfetch.step.archive.ArchiveSteps.createZip;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -29,12 +30,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import com.jdheim.toolfetch.logging.LogLevel;
-import com.jdheim.toolfetch.model.Configuration;
 import com.jdheim.toolfetch.model.tool.Tool;
 import com.jdheim.toolfetch.service.exception.SkippedArchiveException;
 import com.jdheim.toolfetch.service.install.extract.scan.PathScanner;
 import com.jdheim.toolfetch.service.install.extract.uncompress.CompositeArchiveUncompressor;
+import com.jdheim.toolfetch.step.file.FileSteps;
 import com.jdheim.toolfetch.step.log.TestLogListAppenderSteps;
 import org.apache.commons.compress.archivers.jar.JarArchiveOutputStream;
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
@@ -108,11 +108,9 @@ class ArchiveExtractServiceTest {
             out.write(1);
             out.closeArchiveEntry();
         }
-        Configuration configuration = configuration().destination(tempDir.toString())
-                .addTool(tool().url("https://example.com/toolfetch.zip"))
-                .build();
+        Tool tool = tool().url("https://example.com/toolfetch.zip").build();
 
-        archiveExtractService.extract(configuration, configuration.tools().getFirst(), archive);
+        archiveExtractService.extract(tool, archive, tempDir);
 
         testLogListAppenderSteps.assertNoErrorNoWarn();
         return tempDir.resolve("tool");
@@ -514,11 +512,9 @@ class ArchiveExtractServiceTest {
             out.write(1);
             out.closeArchiveEntry();
         }
-        Configuration configuration = configuration().destination(destination.toString())
-                .addTool(tool().url("https://example.com/toolfetch.tar"))
-                .build();
+        Tool tool = tool().url("https://example.com/toolfetch.tar").build();
 
-        archiveExtractService.extract(configuration, configuration.tools().getFirst(), archive);
+        archiveExtractService.extract(tool, archive, destination);
 
         assertThat(outside.resolve("link")).doesNotExist();
         assertThat(destination).doesNotExist();
@@ -538,11 +534,9 @@ class ArchiveExtractServiceTest {
             out.putArchiveEntry(link);
             out.closeArchiveEntry();
         }
-        Configuration configuration = configuration().destination(destination.toString())
-                .addTool(tool().url("https://example.com/toolfetch.tar"))
-                .build();
+        Tool tool = tool().url("https://example.com/toolfetch.tar").build();
 
-        archiveExtractService.extract(configuration, configuration.tools().getFirst(), archive);
+        archiveExtractService.extract(tool, archive, destination);
 
         assertThat(destination).doesNotExist();
         assertThat(outside.resolve("secret")).hasContent("unchanged");
@@ -568,11 +562,9 @@ class ArchiveExtractServiceTest {
             out.write(1);
             out.closeArchiveEntry();
         }
-        Configuration configuration = configuration().destination(destination.toString())
-                .addTool(tool().url("https://example.com/" + archive.getFileName()))
-                .build();
+        Tool tool = tool().url("https://example.com/" + archive.getFileName()).build();
 
-        archiveExtractService.extract(configuration, configuration.tools().getFirst(), archive);
+        archiveExtractService.extract(tool, archive, destination);
 
         assertThat(destination).doesNotExist();
         testLogListAppenderSteps.assertExceptionLogged(UnsupportedOperationException.class);
@@ -659,10 +651,8 @@ class ArchiveExtractServiceTest {
     }
 
     private void extractTestArchive(Path archive) {
-        Configuration configuration = configuration().destination(Objects.requireNonNull(archive.getParent()).toString())
-                .addTool(tool().url("https://example.com/" + archive.getFileName()))
-                .build();
-        archiveExtractService.extract(configuration, configuration.tools().getFirst(), archive);
+        Tool tool = tool().url("https://example.com/" + archive.getFileName()).build();
+        archiveExtractService.extract(tool, archive, Objects.requireNonNull(archive.getParent()));
     }
 
     @ParameterizedTest
@@ -733,11 +723,9 @@ class ArchiveExtractServiceTest {
         Path destination = Files.createDirectories(tempDir.resolve("destination"));
         Path archive = destination.resolve("toolfetch.tar");
         writeTarHardLinkArchive(archive, links);
-        Configuration configuration = configuration().destination(destination.toString())
-                .addTool(tool().url("https://example.com/toolfetch.tar"))
-                .build();
+        Tool tool = tool().url("https://example.com/toolfetch.tar").build();
 
-        archiveExtractService.extract(configuration, configuration.tools().getFirst(), archive);
+        archiveExtractService.extract(tool, archive, destination);
 
         assertThat(destination).doesNotExist();
         testLogListAppenderSteps.assertExceptionLogged(exceptionType);
@@ -838,11 +826,9 @@ class ArchiveExtractServiceTest {
         Path archive = destination.resolve(jar ? "toolfetch.jar" : "toolfetch.zip");
         writeZipUnixSymbolicLinkArchive(archive, jar, new byte[]{(byte) 0xc3, 0x28},
                 "tool-real".getBytes(StandardCharsets.UTF_8));
-        Configuration configuration = configuration().destination(destination.toString())
-                .addTool(tool().url("https://example.com/" + archive.getFileName()))
-                .build();
+        Tool tool = tool().url("https://example.com/" + archive.getFileName()).build();
 
-        archiveExtractService.extract(configuration, configuration.tools().getFirst(), archive);
+        archiveExtractService.extract(tool, archive, destination);
 
         assertThat(destination).doesNotExist();
         testLogListAppenderSteps.assertExceptionLogged(MalformedInputException.class);
@@ -856,11 +842,9 @@ class ArchiveExtractServiceTest {
         Path archive = destination.resolve(jar ? "toolfetch.jar" : "toolfetch.zip");
         writeZipUnixSymbolicLinkArchive(archive, jar, character.repeat(repetitions).getBytes(StandardCharsets.UTF_8),
                 new byte[0]);
-        Configuration configuration = configuration().destination(destination.toString())
-                .addTool(tool().url("https://example.com/" + archive.getFileName()))
-                .build();
+        Tool tool = tool().url("https://example.com/" + archive.getFileName()).build();
 
-        archiveExtractService.extract(configuration, configuration.tools().getFirst(), archive);
+        archiveExtractService.extract(tool, archive, destination);
 
         assertThat(destination).doesNotExist();
         testLogListAppenderSteps.assertExceptionLogged(UnsupportedOperationException.class);
@@ -911,12 +895,9 @@ class ArchiveExtractServiceTest {
     }
 
     private void testExtract_PreservesLink(Path archive, byte[] content, byte linkType) throws IOException {
-        Configuration configuration = configuration().destination(tempDir.toString())
-                .addTool(tool().url("https://example.com/" + archive.getFileName()))
-                .build();
-        Tool tool = configuration.tools().getFirst();
+        Tool tool = tool().url("https://example.com/" + archive.getFileName()).build();
 
-        archiveExtractService.extract(configuration, tool, archive);
+        archiveExtractService.extract(tool, archive, tempDir);
 
         testLogListAppenderSteps.assertNoErrorNoWarn();
         assertThat(tempDir.resolve("tool-real")).hasBinaryContent(content);
@@ -943,11 +924,9 @@ class ArchiveExtractServiceTest {
             out.putArchiveEntry(linkEntry);
             out.closeArchiveEntry();
         }
-        Configuration configuration = configuration().destination(destination.toString())
-                .addTool(tool().url("https://example.com/toolfetch.tar"))
-                .build();
+        Tool tool = tool().url("https://example.com/toolfetch.tar").build();
 
-        archiveExtractService.extract(configuration, configuration.tools().getFirst(), archive);
+        archiveExtractService.extract(tool, archive, destination);
 
         assertThat(destination).doesNotExist();
         assertThat(outside).hasContent("unchanged");
@@ -977,11 +956,9 @@ class ArchiveExtractServiceTest {
                 : new ZipArchiveOutputStream(Files.newOutputStream(archive))) {
             addZipLinkEntry(out, "tool", "../outside.txt", hardLink, extraField);
         }
-        Configuration configuration = configuration().destination(destination.toString())
-                .addTool(tool().url("https://example.com/" + archiveName))
-                .build();
+        Tool tool = tool().url("https://example.com/" + archiveName).build();
 
-        archiveExtractService.extract(configuration, configuration.tools().getFirst(), archive);
+        archiveExtractService.extract(tool, archive, destination);
 
         assertThat(destination).doesNotExist();
         assertThat(outside).hasContent("unchanged");
@@ -1000,11 +977,9 @@ class ArchiveExtractServiceTest {
             out.write("ordinary file".getBytes(StandardCharsets.UTF_8));
             out.closeArchiveEntry();
         }
-        Configuration configuration = configuration().destination(tempDir.toString())
-                .addTool(tool().url("https://example.com/toolfetch.zip"))
-                .build();
+        Tool tool = tool().url("https://example.com/toolfetch.zip").build();
 
-        archiveExtractService.extract(configuration, configuration.tools().getFirst(), archive);
+        archiveExtractService.extract(tool, archive, tempDir);
 
         testLogListAppenderSteps.assertNoErrorNoWarn();
         assertThat(tempDir.resolve("tool")).hasContent("ordinary file");
@@ -1018,11 +993,9 @@ class ArchiveExtractServiceTest {
         try (ZipArchiveOutputStream out = new ZipArchiveOutputStream(Files.newOutputStream(archive))) {
             addZipLinkEntry(out, "tool", "a".repeat(4097), hardLink, extraField);
         }
-        Configuration configuration = configuration().destination(destination.toString())
-                .addTool(tool().url("https://example.com/toolfetch.zip"))
-                .build();
+        Tool tool = tool().url("https://example.com/toolfetch.zip").build();
 
-        archiveExtractService.extract(configuration, configuration.tools().getFirst(), archive);
+        archiveExtractService.extract(tool, archive, destination);
 
         assertThat(destination).doesNotExist();
         testLogListAppenderSteps.assertExceptionLogged(UnsupportedOperationException.class);
@@ -1040,11 +1013,9 @@ class ArchiveExtractServiceTest {
             out.putArchiveEntry(linkEntry);
             out.closeArchiveEntry();
         }
-        Configuration configuration = configuration().destination(destination.toString())
-                .addTool(tool().url("https://example.com/toolfetch.tar"))
-                .build();
+        Tool tool = tool().url("https://example.com/toolfetch.tar").build();
 
-        archiveExtractService.extract(configuration, configuration.tools().getFirst(), archive);
+        archiveExtractService.extract(tool, archive, destination);
 
         assertThat(destination).doesNotExist();
         testLogListAppenderSteps.assertExceptionLogged(UnsupportedOperationException.class);
@@ -1075,11 +1046,9 @@ class ArchiveExtractServiceTest {
             out.write(content);
             out.closeArchiveEntry();
         }
-        Configuration configuration = configuration().destination(tempDir.toString())
-                .addTool(tool().url("https://example.com/toolfetch.tar"))
-                .build();
+        Tool tool = tool().url("https://example.com/toolfetch.tar").build();
 
-        archiveExtractService.extract(configuration, configuration.tools().getFirst(), archive);
+        archiveExtractService.extract(tool, archive, tempDir);
 
         testLogListAppenderSteps.assertNoErrorNoWarn();
         assertThat(tempDir.resolve("bin")).isSymbolicLink();
@@ -1093,37 +1062,55 @@ class ArchiveExtractServiceTest {
         try (ZipArchiveOutputStream out = new ZipArchiveOutputStream(Files.newOutputStream(archive))) {
             out.finish();
         }
-        Configuration configuration = configuration().destination(destination.toString())
-                .addTool(tool().url("https://example.com/toolfetch.zip"))
-                .build();
+        Tool tool = tool().url("https://example.com/toolfetch.zip").build();
 
-        archiveExtractService.extract(configuration, configuration.tools().getFirst(), archive);
+        archiveExtractService.extract(tool, archive, destination);
 
         assertThat(destination).doesNotExist();
     }
 
     @Test
-    void testExtract_MissingDestinationPath() {
-        Configuration configuration = configuration().destination(tempDir.toString())
-                .addTool(tool().url("http://localhost/download/toolfetch.zip"))
-                .build();
-        Tool tool = configuration.tools().getFirst();
-        archiveExtractService.extract(configuration, tool, Path.of("toolfetch.zip"));
+    void testExtract_ArchiveInAnotherFolder() throws IOException {
+        Path destination = Files.createDirectory(tempDir.resolve("destination"));
+        Path archive = writeArchiveInAnotherFolder("test1.txt");
 
-        assertThat(tempDir.resolve(tool.id())).doesNotExist();
-        testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(),
-                "Cannot determine the destination path. Skipping tool: " + tool.id());
+        archiveExtractService.extract(tool().build(), archive, destination);
+
+        assertThat(FileSteps.readTree(destination)).containsExactly(Map.entry("test1.txt", "Install Test 1"));
+        assertThat(archive).doesNotExist();
+        assertThat(FileSteps.readTree(archive.resolveSibling("other-tool"))).containsExactly(Map.entry("tool.txt", "unchanged"));
+        testLogListAppenderSteps.assertNoErrorNoWarn();
+    }
+
+    @Test
+    void testExtract_FailureDeletesOnlyDestination() throws IOException {
+        Path destination = Files.createDirectory(tempDir.resolve("destination"));
+        Files.writeString(destination.resolve("partial.txt"), "partial");
+        Path archive = writeArchiveInAnotherFolder("test1/test1.txt", "../test2.txt");
+        Path anotherFolder = tempDir.resolve("another");
+        Map<String, String> initialTree = FileSteps.readTree(anotherFolder);
+
+        archiveExtractService.extract(tool().build(), archive, destination);
+
+        assertThat(anotherFolder).isDirectory();
+        assertThat(FileSteps.readTree(anotherFolder)).isEqualTo(initialTree);
+        assertThat(destination).doesNotExist();
+        testLogListAppenderSteps.assertExceptionLogged(UnsupportedOperationException.class);
+    }
+
+    private Path writeArchiveInAnotherFolder(String... entryNames) throws IOException {
+        Path otherTool = Files.createDirectories(tempDir.resolve("another", "other-tool"));
+        Files.writeString(otherTool.resolve("tool.txt"), "unchanged");
+        return Files.write(otherTool.resolveSibling("toolfetch.zip"),
+                createZip(zaos -> List.of(entryNames).forEach(entryName -> addZipEntryFile(zaos, entryName, "Install Test 1"))));
     }
 
     @Test
     void testExtract_RenamesExtensionlessBinaryToToolId() throws IOException {
         Path binary = Files.writeString(tempDir.resolve("download"), "binary contents");
-        Configuration configuration = configuration().destination(tempDir.toString())
-                .addTool(tool().url("https://example.com/download"))
-                .build();
-        Tool tool = configuration.tools().getFirst();
+        Tool tool = tool().url("https://example.com/download").build();
 
-        archiveExtractService.extract(configuration, tool, binary);
+        archiveExtractService.extract(tool, binary, tempDir);
 
         assertThat(tempDir.resolve(tool.id())).hasContent("binary contents");
     }
@@ -1145,19 +1132,15 @@ class ArchiveExtractServiceTest {
     }
 
     private void assertBinaryRenamedWithoutSuffix(Path source) throws IOException {
-        Configuration configuration = configuration().destination(tempDir.toString())
-                .addTool(tool().url("https://example.com/download"))
-                .build();
-        Tool tool = configuration.tools().getFirst();
+        Tool tool = tool().url("https://example.com/download").build();
         Path target = tempDir.resolve(tool.id());
-        when(source.getParent()).thenReturn(tempDir);
         when(source.resolveSibling(tool.id())).thenReturn(target);
         when(pathScanner.scan(source)).thenThrow(new SkippedArchiveException());
 
         try (MockedStatic<Files> files = mockStatic()) {
             files.when(() -> Files.getPosixFilePermissions(source)).thenThrow(new UnsupportedOperationException());
 
-            archiveExtractServiceWithStubScanner.extract(configuration, tool, source);
+            archiveExtractServiceWithStubScanner.extract(tool, source, tempDir);
 
             files.verify(() -> Files.move(source, target, StandardCopyOption.ATOMIC_MOVE));
         }
@@ -1166,12 +1149,9 @@ class ArchiveExtractServiceTest {
     @Test
     void testBinaryFileDetectionIsLoggedAtDebug() throws IOException {
         Path binary = Files.createFile(tempDir.resolve("download.bin"));
-        Configuration configuration = configuration().destination(tempDir.toString())
-                .addTool(tool().url("https://example.com/download.bin"))
-                .build();
-        Tool tool = configuration.tools().getFirst();
+        Tool tool = tool().url("https://example.com/download.bin").build();
 
-        archiveExtractService.extract(configuration, tool, binary);
+        archiveExtractService.extract(tool, binary, tempDir);
 
         assertThat(tempDir.resolve("toolfetch.bin")).exists();
         testLogListAppenderSteps.assertExceptionLogged(SkippedArchiveException.class);
@@ -1181,14 +1161,11 @@ class ArchiveExtractServiceTest {
     @Test
     void testUnsupportedPermissionsAreLoggedAtDebug() throws IOException {
         Path binary = Files.createFile(tempDir.resolve("toolfetch.bin"));
-        Configuration configuration = configuration().destination(tempDir.toString())
-                .addTool(tool().url("https://example.com/toolfetch.bin"))
-                .build();
-        Tool tool = configuration.tools().getFirst();
+        Tool tool = tool().url("https://example.com/toolfetch.bin").build();
         try (MockedStatic<Files> files = mockStatic(CALLS_REAL_METHODS)) {
             files.when(() -> Files.getPosixFilePermissions(binary)).thenThrow(new UnsupportedOperationException());
 
-            archiveExtractService.extract(configuration, tool, binary);
+            archiveExtractService.extract(tool, binary, tempDir);
 
             assertThat(binary).exists();
             testLogListAppenderSteps.assertExceptionLogged(UnsupportedOperationException.class);
@@ -1199,14 +1176,11 @@ class ArchiveExtractServiceTest {
     @Test
     void testBinaryRenameFailureIsLoggedAtDebug() throws IOException {
         Path binary = Files.createFile(tempDir.resolve("download.bin"));
-        Configuration configuration = configuration().destination(tempDir.toString())
-                .addTool(tool().url("https://example.com/download.bin"))
-                .build();
-        Tool tool = configuration.tools().getFirst();
+        Tool tool = tool().url("https://example.com/download.bin").build();
         try (MockedStatic<Files> files = mockStatic(CALLS_REAL_METHODS)) {
             files.when(() -> Files.move(any(), any(), any())).thenThrow(new IOException("Cannot rename"));
 
-            archiveExtractService.extract(configuration, tool, binary);
+            archiveExtractService.extract(tool, binary, tempDir);
 
             assertThat(binary).exists();
             testLogListAppenderSteps.assertExceptionLogged(IOException.class);

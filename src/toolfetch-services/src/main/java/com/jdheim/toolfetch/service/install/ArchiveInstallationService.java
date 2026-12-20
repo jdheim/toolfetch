@@ -13,6 +13,7 @@ import java.util.List;
 import com.jdheim.toolfetch.logging.ToolFetchLogger;
 import com.jdheim.toolfetch.model.Configuration;
 import com.jdheim.toolfetch.model.tool.Tool;
+import com.jdheim.toolfetch.service.exception.UnsafeArchiveNameException;
 import com.jdheim.toolfetch.service.install.crypto.checksum.ChecksumService;
 import com.jdheim.toolfetch.service.install.crypto.checksum.FileChecksumService;
 import com.jdheim.toolfetch.service.install.download.DownloadService;
@@ -46,16 +47,26 @@ public class ArchiveInstallationService implements InstallationService {
     public void install(Configuration configuration) {
         List<Tool> tools = configuration.tools();
         tools.forEach(tool -> {
-            Path archivePath = downloadService().download(configuration, tool);
-            if (archivePath != null) {
-                if (checksumService().verify(tool, archivePath)) {
-                    extractService().extract(configuration, tool, archivePath);
-                } else {
-                    LOGGER.log("archive-install.checksum-failed", tool.id());
-                }
+            try {
+                install(configuration, tool);
+            } catch (UnsafeArchiveNameException e) {
+                // No cleanup: nothing was changed on disk, and it could delete an existing backup
+                LOGGER.log("archive-install.unsafe-archive-name", tool.id());
+                LOGGER.log(e);
             }
-            cleanup(configuration, tool);
         });
+    }
+
+    private void install(Configuration configuration, Tool tool) {
+        Path archivePath = downloadService().download(configuration, tool);
+        if (archivePath != null) {
+            if (checksumService().verify(tool, archivePath)) {
+                extractService().extract(tool, archivePath, destinationResolver().resolve(configuration, tool));
+            } else {
+                LOGGER.log("archive-install.checksum-failed", tool.id());
+            }
+        }
+        cleanup(configuration, tool);
     }
 
     void cleanup(Configuration configuration, Tool tool) {

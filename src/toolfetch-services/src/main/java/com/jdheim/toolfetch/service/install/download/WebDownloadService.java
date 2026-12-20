@@ -15,6 +15,7 @@ import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
@@ -22,6 +23,7 @@ import com.jdheim.toolfetch.logging.ToolFetchLogger;
 import com.jdheim.toolfetch.model.Configuration;
 import com.jdheim.toolfetch.model.http.Http;
 import com.jdheim.toolfetch.model.tool.Tool;
+import com.jdheim.toolfetch.service.exception.UnsafeArchiveNameException;
 import com.jdheim.toolfetch.service.install.download.http.ToolFetchHttpClient;
 import com.jdheim.toolfetch.service.install.resolve.ArchiveNameResolver;
 import com.jdheim.toolfetch.service.install.resolve.DestinationResolver;
@@ -66,6 +68,8 @@ public class WebDownloadService implements DownloadService {
         boolean isUpdateMode = Files.exists(destinationPath);
         try {
             return download(configuration, tool, toolUri);
+        } catch (UnsafeArchiveNameException e) {
+            throw e;
         } catch (Exception e) {
             if (e instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
@@ -90,8 +94,9 @@ public class WebDownloadService implements DownloadService {
             LOGGER.log("download.archive-name-failed", tool.id());
             return null;
         }
-        Path destinationPath = createDirectories(configuration, tool);
-        Path archivePath = destinationPath.resolve(archiveName);
+        Path destinationPath = destinationResolver.resolve(configuration, tool);
+        Path archivePath = resolveArchivePath(destinationPath, archiveName);
+        createDirectories(destinationPath);
         downloadFromResponseBody(httpResponse, toolUri, archivePath);
         return archivePath;
     }
@@ -119,8 +124,21 @@ public class WebDownloadService implements DownloadService {
         return statusCode != HttpURLConnection.HTTP_OK;
     }
 
-    Path createDirectories(Configuration configuration, Tool tool) throws IOException {
-        Path destinationPath = destinationResolver.resolve(configuration, tool);
+    Path resolveArchivePath(Path destinationPath, String archiveName) {
+        Path archivePath;
+        try {
+            archivePath = destinationPath.resolve(archiveName);
+        } catch (InvalidPathException e) {
+            throw new UnsafeArchiveNameException(e);
+        }
+        Path parentPath = archivePath.toAbsolutePath().normalize().getParent();
+        if (!destinationPath.toAbsolutePath().normalize().equals(parentPath)) {
+            throw new UnsafeArchiveNameException();
+        }
+        return archivePath;
+    }
+
+    void createDirectories(Path destinationPath) throws IOException {
         if (Files.exists(destinationPath)) {
             Path backupPath = destinationPath.resolveSibling(destinationPath.getFileName() + ".bak");
             if (Files.exists(backupPath)) {
@@ -132,7 +150,6 @@ public class WebDownloadService implements DownloadService {
         }
         LOGGER.log("path.create", destinationPath);
         Files.createDirectories(destinationPath);
-        return destinationPath;
     }
 
     private void downloadFromResponseBody(HttpResponse<InputStream> httpResponse, URI toolUri, Path archivePath) throws

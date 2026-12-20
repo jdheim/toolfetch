@@ -687,6 +687,9 @@
       "glob": "META-INF/services/ch.qos.logback.classic.spi.Configurator"
     },
     {
+      "glob": "META-INF/services/com.sun.net.httpserver.spi.HttpServerProvider"
+    },
+    {
       "glob": "META-INF/services/java.net.spi.InetAddressResolverProvider"
     },
     {

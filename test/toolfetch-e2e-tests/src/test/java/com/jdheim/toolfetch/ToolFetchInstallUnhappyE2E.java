@@ -5,13 +5,26 @@
 
 package com.jdheim.toolfetch;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
+import static com.jdheim.toolfetch.builder.TestConfigurationBuilder.configuration;
+import static com.jdheim.toolfetch.builder.TestToolBuilder.tool;
+import static com.jdheim.toolfetch.step.archive.ArchiveSteps.addZipEntryFile;
+import static com.jdheim.toolfetch.step.archive.ArchiveSteps.createZip;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
+import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 import com.jdheim.toolfetch.command.subcommand.Install;
 import com.jdheim.toolfetch.logging.LogLevel;
+import com.jdheim.toolfetch.model.Configuration;
+import com.jdheim.toolfetch.step.config.ConfigurationSteps;
+import com.jdheim.toolfetch.step.file.FileSteps;
+import com.jdheim.toolfetch.step.wiremock.WireMockSteps;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.SystemUtils;
 import org.junit.jupiter.api.Test;
@@ -126,6 +139,36 @@ class ToolFetchInstallUnhappyE2E extends ToolFetchTestBase {
         assertAnyMatch(execResult, "File \"%s\" does not exist".formatted(configPath));
         assertNoMatch(execResult, "Command exit code: " + CommandLine.ExitCode.USAGE);
         assertNoMatch(execResult, "[INFO] Command completed in ");
+    }
+
+    @Test
+    void testUnsafeArchiveName(WireMockRuntimeInfo wmRuntimeInfo) throws Exception {
+        Path destination = Files.createDirectory(tempDir.resolve("tools"));
+        Files.writeString(Files.createDirectory(destination.resolve("unsafe")).resolve("tool.txt"), "installed");
+        Files.writeString(Files.createDirectory(destination.resolve("victim")).resolve("victim.zip"), "Victim");
+        Map<String, String> expectedTree = FileSteps.readTree(destination);
+        expectedTree.put("toolfetch", "directory");
+        expectedTree.put("toolfetch/test1.txt", "Install Test 1");
+        byte[] archiveBytes = createZip(zaos -> addZipEntryFile(zaos, "test1.txt", "Install Test 1"));
+        stubFor(get("/download/unsafe.zip").willReturn(
+                aResponse().withHeader("Content-Disposition", "attachment; filename=\"..%2Fvictim%2Fvictim.zip\"")
+                        .withBody(archiveBytes)));
+        WireMockSteps.stubFor(Path.of("toolfetch.zip"), archiveBytes);
+        Configuration configuration = configuration().destination(destination.toString())
+                .addTools(tool().id("unsafe").url(wmRuntimeInfo.getHttpBaseUrl() + "/download/unsafe.zip"),
+                        tool().id("toolfetch").url(wmRuntimeInfo.getHttpBaseUrl() + "/download/toolfetch.zip"))
+                .build();
+        Path configPath = tempDir.resolve("toolfetch.yaml");
+        ConfigurationSteps.saveToConfigFile(configuration, configPath);
+
+        ExecResult execResult = execute("install", "--config", configPath.toString(), "--log-dir",
+                tempDir.resolve("logs").toString());
+
+        assertThat(execResult.exitCode()).isEqualTo(CommandLine.ExitCode.OK);
+        assertThat(FileSteps.readTree(destination)).isEqualTo(expectedTree);
+        assertOneMatch(execResult, "[%s] Unsafe archive name in the server response: ".formatted(LogLevel.WARN)
+                + "only a plain file name without path separators or control characters is accepted. Skipping tool: unsafe");
+        assertNoMatch(execResult, "victim");
     }
 
 }

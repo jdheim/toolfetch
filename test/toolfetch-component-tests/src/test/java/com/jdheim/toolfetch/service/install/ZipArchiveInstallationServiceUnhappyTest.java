@@ -24,12 +24,15 @@ import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpHeaders;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -38,14 +41,17 @@ import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 import com.jdheim.toolfetch.logging.LogLevel;
 import com.jdheim.toolfetch.model.Configuration;
+import com.jdheim.toolfetch.service.exception.UnsafeArchiveNameException;
 import com.jdheim.toolfetch.service.install.download.WebDownloadService;
 import com.jdheim.toolfetch.service.install.download.http.ToolFetchHttpClient;
 import com.jdheim.toolfetch.step.archive.ArchiveSteps;
+import com.jdheim.toolfetch.step.file.FileSteps;
 import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
@@ -388,6 +394,78 @@ class ZipArchiveInstallationServiceUnhappyTest extends TestCommonArchiveInstalla
     }
 
     @ParameterizedTest
+    @CsvSource({"true, false", "false, true", "true, true", "false, false"})
+    void testInstall_UnsafeArchiveNameKeepsFiles(boolean destinationPathExists, boolean backupPathExists,
+            WireMockRuntimeInfo wmRuntimeInfo) throws IOException {
+        if (destinationPathExists) {
+            fillDestinationPath("unsafe");
+        }
+        if (backupPathExists) {
+            fillBackupPath("unsafe");
+        }
+
+        testInstall_UnsafeArchiveName("../victim/victim.zip", wmRuntimeInfo);
+    }
+
+    @Test
+    void testInstall_AbsoluteArchiveName(WireMockRuntimeInfo wmRuntimeInfo) throws IOException {
+        fillDestinationPath("unsafe");
+
+        testInstall_UnsafeArchiveName(tempDir.resolve("victim/victim.zip").toString(), wmRuntimeInfo);
+    }
+
+    @Test
+    void testInstall_ControlCharactersInArchiveName(WireMockRuntimeInfo wmRuntimeInfo) throws IOException {
+        fillDestinationPath("unsafe");
+
+        testInstall_UnsafeArchiveName("x\r\n[INFO] Forged\u001B[2K.zip", wmRuntimeInfo);
+    }
+
+    private void testInstall_UnsafeArchiveName(String archiveName, WireMockRuntimeInfo wmRuntimeInfo) throws IOException {
+        Files.writeString(Files.createDirectory(tempDir.resolve("victim")).resolve("victim.zip"), "Victim");
+        Map<String, String> expectedTree = FileSteps.readTree(tempDir);
+        expectedTree.put("toolfetch", "directory");
+        expectedTree.put("toolfetch/test1.txt", "Install Test 1");
+        String unsafeMockUrl = "/download/unsafe.zip";
+        String mockUrl = "/download/toolfetch.zip";
+        Configuration configuration = configuration().destination(tempDir.toString())
+                .addTools(tool().id("unsafe").url(wmRuntimeInfo.getHttpBaseUrl() + unsafeMockUrl),
+                        tool().id("toolfetch").url(wmRuntimeInfo.getHttpBaseUrl() + mockUrl))
+                .build();
+        stubWireMockToServeZip(unsafeMockUrl, URLEncoder.encode(archiveName, StandardCharsets.UTF_8).replace("+", "%20"));
+        stubWireMockToServeZip(mockUrl);
+        installationService = new ArchiveInstallationService();
+
+        installationService.install(configuration);
+
+        assertThat(FileSteps.readTree(tempDir)).isEqualTo(expectedTree);
+        assertThat(testLogListAppenderSteps.logs()).filteredOn(line -> line.contains("[WARN]"))
+                .containsExactly("[WARN] Unsafe archive name in the server response: only a plain file name without path "
+                        + "separators or control characters is accepted. Skipping tool: unsafe",
+                        "[WARN] No checksums specified. Skipping checksum verification");
+        assertThat(testLogListAppenderSteps.messages()).noneMatch(message -> message.contains(archiveName))
+                .noneMatch(message -> message.chars().anyMatch(Character::isISOControl))
+                .noneMatch(message -> message.matches("(Removing|Restoring|Creating|Backup|Destination) .*unsafe.*"));
+        testLogListAppenderSteps.assertExceptionLogged(UnsafeArchiveNameException.class);
+    }
+
+    @Test
+    void testInstall_Cleanup_TooLongArchiveName(WireMockRuntimeInfo wmRuntimeInfo) throws IOException {
+        String id = "toolfetch";
+        String mockUrl = "/download/toolfetch.zip";
+        Configuration configuration = buildConfiguration(wmRuntimeInfo, id, mockUrl);
+        stubWireMockToServeZip(mockUrl, "a".repeat(1000) + ".zip");
+        fillDestinationPath(id);
+        Map<String, String> initialTree = FileSteps.readTree(tempDir);
+        installationService = new ArchiveInstallationService();
+
+        installationService.install(configuration);
+
+        assertThat(FileSteps.readTree(tempDir)).isEqualTo(initialTree);
+        testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(), "Download failed: ");
+    }
+
+    @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void testInstall_Cleanup_IOExceptionFromResponseBody(boolean backupPathExists, WireMockRuntimeInfo wmRuntimeInfo) throws
             Exception {
@@ -454,11 +532,15 @@ class ZipArchiveInstallationServiceUnhappyTest extends TestCommonArchiveInstalla
     }
 
     private void stubWireMockToServeZip(String mockUrl) {
+        stubWireMockToServeZip(mockUrl, "toolfetch.zip");
+    }
+
+    private void stubWireMockToServeZip(String mockUrl, String archiveName) {
         byte[] archiveBytes = createZip(zaos -> addZipEntryFile(zaos, "test1.txt", "Install Test 1"));
         stubFor(get(mockUrl).willReturn(aResponse().withStatus(200)
                 .withHeader(ContentTypes.CONTENT_TYPE, ContentTypes.OCTET_STREAM)
                 .withHeader(ContentTypes.CONTENT_LENGTH, String.valueOf(archiveBytes.length))
-                .withHeader("Content-Disposition", "attachment; filename=toolfetch.zip")
+                .withHeader("Content-Disposition", "attachment; filename=" + archiveName)
                 .withBody(archiveBytes)));
     }
 

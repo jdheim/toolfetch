@@ -8,11 +8,14 @@ package com.jdheim.toolfetch.step.file;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Stream;
 
 public final class FileSteps {
@@ -43,6 +46,19 @@ public final class FileSteps {
         try (Stream<Path> entries = Files.list(parent)) {
             return entries.toList().getFirst();
         }
+    }
+
+    /// Reads every file below the directory, by relative path. Directories have the content "directory", so two trees are equal
+    /// only if they have the same directories, files and file contents
+    public static Map<String, String> readTree(Path directory) throws IOException {
+        Map<String, String> tree = new TreeMap<>();
+        try (Stream<Path> paths = Files.walk(directory)) {
+            for (Path path : paths.filter(path -> !path.equals(directory)).toList()) {
+                String content = Files.isDirectory(path) ? "directory" : Files.readString(path, StandardCharsets.ISO_8859_1);
+                tree.put(directory.relativize(path).toString(), content);
+            }
+        }
+        return tree;
     }
 
 }
