@@ -13,12 +13,15 @@ import com.jdheim.toolfetch.logging.LogLevel;
 import com.jdheim.toolfetch.model.tool.Tool;
 import com.jdheim.toolfetch.step.log.TestLogListAppenderSteps;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /// Component Tests for [ToolUriTransformer]
 class ToolUriTransformerTest {
+
+    private static final String INVALID_URL_WARNING = "Tool URL is invalid. Check the url and version of this tool";
 
     UriTransformer uriTransformer;
 
@@ -57,6 +60,35 @@ class ToolUriTransformerTest {
 
         assertThat(actualURI).isNull();
         testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(), logMessage);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "http://localhost/download/tool%zz.zip, ", "http://localhost/download/tool{}.zip, ",
+            "http://localhost/download/tool fetch.zip, ", "http://localhost/download/toolfetch-${version}.zip, 1.0%"
+    })
+    void testTransform_InvalidUrl(String url, String version) {
+        Tool tool = tool().url(url).version(version).build();
+
+        testTransform_InvalidUrl(tool);
+    }
+
+    @Test
+    void testTransform_InvalidUrlDoesNotLogCredentials() {
+        Tool tool = tool().url("http://user:secret@localhost/download/tool%zz.zip").build();
+
+        testTransform_InvalidUrl(tool);
+
+        assertThat(testLogListAppenderSteps.messages()).noneMatch(message -> message.contains("secret"));
+        assertThat(testLogListAppenderSteps.list).allSatisfy(event -> assertThat(event.getThrowableProxy()).isNull());
+    }
+
+    private void testTransform_InvalidUrl(Tool tool) {
+        URI actualURI = uriTransformer.transform(tool);
+
+        assertThat(actualURI).isNull();
+        testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(), INVALID_URL_WARNING);
+        assertThat(testLogListAppenderSteps.messages()).containsExactly(INVALID_URL_WARNING);
     }
 
 }

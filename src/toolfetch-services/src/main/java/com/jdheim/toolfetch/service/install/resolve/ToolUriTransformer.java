@@ -35,7 +35,14 @@ public class ToolUriTransformer implements UriTransformer {
     }
 
     private @Nullable URI toUri(String url) {
-        URI uri = URI.create(url);
+        URI uri;
+        try {
+            uri = URI.create(url);
+        } catch (IllegalArgumentException _) {
+            // The exception message contains the whole URL, which can hold credentials
+            LOGGER.log("tool-uri.invalid");
+            return null;
+        }
         if (isNotHttpHttpsScheme(uri)) {
             LOGGER.log("tool-uri.scheme-unsupported", HTTP_SCHEME, HTTPS_SCHEME);
             return null;

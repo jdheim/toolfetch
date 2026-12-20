@@ -49,17 +49,8 @@ public final class ToolFetchLogger {
     }
 
     public void log(String key, @Nullable Object... args) {
-        String fullMessage = resolve(key, args);
-        LogMessage logMessage = LogMessage.parse(fullMessage);
+        LogMessage logMessage = LogMessage.parse(messages().getString(key), args);
         logMessage.level().log(delegate, logMessage.message());
-    }
-
-    private String resolve(String key, @Nullable Object... args) {
-        String fullMessage = messages().getString(key);
-        if (ArrayUtils.isEmpty(args)) {
-            return fullMessage;
-        }
-        return MessageFormatter.arrayFormat(fullMessage, args).getMessage();
     }
 
     public void trace(Supplier<String> messageSupplier) {

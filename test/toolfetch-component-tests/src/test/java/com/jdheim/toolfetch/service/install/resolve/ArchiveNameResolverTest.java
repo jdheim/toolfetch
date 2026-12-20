@@ -35,6 +35,9 @@ class ArchiveNameResolverTest {
 
     private static final String CONTENT_DISPOSITION_HEADER = "Content-Disposition";
 
+    private static final String INVALID_PERCENT_ENCODING_WARNING = CONTENT_DISPOSITION_HEADER
+            + " header contains invalid percent-encoding. Using the file name without decoding it";
+
     ArchiveNameResolver archiveNameResolver;
 
     @RegisterExtension
@@ -77,6 +80,7 @@ class ArchiveNameResolverTest {
             "attachment; filename*=UTF-8''tool%20fetch(1).zip, 'tool fetch(1).zip'",
             "attachment; filename=tool%2Bfetch.zip, tool+fetch.zip",
             "attachment; filename*=UTF-8''tool%2Bfetch.zip, tool+fetch.zip",
+            "attachment; filename=100%25.zip, 100%.zip",
             "attachment; filename=%C5%BC%C3%B3%C5%82%C4%87.zip, żółć.zip",
             "attachment; filename*=UTF-8''%C5%BC%C3%B3%C5%82%C4%87.zip, żółć.zip",
             "attachment; filename=tool+fetch.zip, tool+fetch.zip", "attachment; filename*=UTF-8''tool+fetch.zip, tool+fetch.zip",
@@ -126,6 +130,40 @@ class ArchiveNameResolverTest {
         testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(),
                 "%s header uses an unsupported character encoding: %s. Falling back to UTF-8".formatted(CONTENT_DISPOSITION_HEADER,
                         charsetName));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "attachment; filename=tool%zz.zip, tool%zz.zip", "attachment; filename=tool%.zip, tool%.zip",
+            "attachment; filename=tool%2, tool%2", "attachment; filename=tool%, tool%",
+            "attachment; filename=\"tool%zz.zip\", tool%zz.zip",
+            "attachment; filename=tool+a%20b%zz.zip, tool+a%20b%zz.zip",
+            "attachment; filename=..%2Fx%zz.zip, ..%2Fx%zz.zip",
+            "attachment; filename*=UTF-8''tool%zz.zip, tool%zz.zip",
+            "attachment; filename*=UTF-8''tool+a%20b%zz.zip, tool+a%20b%zz.zip",
+            "attachment; filename*=ISO-8859-1''tool%zz.zip, tool%zz.zip"
+    })
+    void testResolveFromHeader_InvalidPercentEncoding(String contentDisposition, String expectedName) {
+        HttpResponse<InputStream> httpResponse = mockHttpResponse(contentDisposition);
+
+        String actualName = archiveNameResolver.resolve(httpResponse);
+
+        assertThat(actualName).isEqualTo(expectedName);
+        testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(), INVALID_PERCENT_ENCODING_WARNING);
+        assertThat(testLogListAppenderSteps.messages()).containsExactly(INVALID_PERCENT_ENCODING_WARNING);
+    }
+
+    @Test
+    void testResolveFromHeader_UnsupportedCharsetAndInvalidPercentEncoding() {
+        HttpResponse<InputStream> httpResponse = mockHttpResponse("attachment; filename*=UTFF-8''tool%zz.zip");
+
+        String actualName = archiveNameResolver.resolve(httpResponse);
+
+        assertThat(actualName).isEqualTo("tool%zz.zip");
+        testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(), INVALID_PERCENT_ENCODING_WARNING);
+        assertThat(testLogListAppenderSteps.messages()).containsExactly(
+                CONTENT_DISPOSITION_HEADER + " header uses an unsupported character encoding: UTFF-8. Falling back to UTF-8",
+                INVALID_PERCENT_ENCODING_WARNING);
     }
 
     @Test

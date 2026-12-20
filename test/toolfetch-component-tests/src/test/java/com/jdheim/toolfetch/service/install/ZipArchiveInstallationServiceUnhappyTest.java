@@ -177,6 +177,29 @@ class ZipArchiveInstallationServiceUnhappyTest extends TestCommonArchiveInstalla
         });
     }
 
+    @Test
+    void testInstall_Cleanup_PlaceholderInUnsafeEntry(WireMockRuntimeInfo wmRuntimeInfo) throws IOException {
+        String id = "toolfetch";
+        fillDestinationPath(id);
+        Consumer<ZipArchiveOutputStream> zipEntries = zaos -> {
+            addZipEntryFile(zaos, "test1/test1.txt", "Install Test 1");
+            addZipEntryFile(zaos, "../x{}.txt", "Install Test 2");
+        };
+
+        testInstall(wmRuntimeInfo, zipEntries, destinationPath -> {
+            assertThat(destinationPath.resolve("cleanupTest.txt")).isRegularFile().hasContent("Cleanup Test");
+            Path backupPath = tempDir.resolve(id + ".bak");
+            assertThat(backupPath).doesNotExist();
+            Path unsafePath = tempDir.resolve("x{}.txt");
+            assertThat(unsafePath).doesNotExist();
+            testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(),
+                    "Extraction failed: \"java.lang.UnsupportedOperationException: Unsafe archive path: destination \"%s\", entry \"../x{}.txt\" resolves outside the destination to \"%s\"\". Skipping tool: %s".formatted(
+                            destinationPath, unsafePath, id));
+            testLogListAppenderSteps.assertAnyMatch(LogLevel.INFO.toString(),
+                    "Restoring %s to %s".formatted(backupPath, destinationPath));
+        });
+    }
+
     /// Password-protected ZIP file with password: "toolfetch"
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
@@ -343,6 +366,24 @@ class ZipArchiveInstallationServiceUnhappyTest extends TestCommonArchiveInstalla
         installationService.install(configuration);
 
         assertThat(tempDir.resolve("failing")).doesNotExist();
+        assertThat(tempDir.resolve("toolfetch/test1.txt")).isRegularFile().hasContent("Install Test 1");
+    }
+
+    @Test
+    void testInstall_InvalidUrlDoesNotStopNextTool(WireMockRuntimeInfo wmRuntimeInfo) throws IOException {
+        String mockUrl = "/download/toolfetch.zip";
+        Configuration configuration = configuration().destination(tempDir.toString())
+                .addTools(tool().id("invalid").url(wmRuntimeInfo.getHttpBaseUrl() + "/download/invalid%zz.zip"),
+                        tool().id("toolfetch").url(wmRuntimeInfo.getHttpBaseUrl() + mockUrl))
+                .build();
+        fillDestinationPath("invalid");
+        stubWireMockToServeZip(mockUrl);
+        installationService = new ArchiveInstallationService();
+
+        installationService.install(configuration);
+
+        assertThat(tempDir.resolve("invalid/cleanupTest.txt")).isRegularFile().hasContent("Cleanup Test");
+        assertThat(tempDir.resolve("invalid.bak")).doesNotExist();
         assertThat(tempDir.resolve("toolfetch/test1.txt")).isRegularFile().hasContent("Install Test 1");
     }
 

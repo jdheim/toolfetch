@@ -137,6 +137,19 @@ class WebDownloadServiceTest {
     }
 
     @Test
+    void testDownload_InvalidUrl(WireMockRuntimeInfo wmRuntimeInfo) {
+        Configuration configuration = buildConfiguration("http", "/download/tool%zz.zip", wmRuntimeInfo.getHttpPort());
+        Tool tool = configuration.tools().getFirst();
+
+        Path path = webDownloadService.download(configuration, tool);
+
+        assertThat(getAllServeEvents()).isEmpty();
+        assertThat(path).isNull();
+        assertThat(tempDir.resolve(tool.id())).doesNotExist();
+        testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(), "Cannot determine the download URL. Skipping tool: " + tool.id());
+    }
+
+    @Test
     void testDownload_Non200Response(WireMockRuntimeInfo wmRuntimeInfo) {
         String mockUrl = "/download/toolfetch.zip";
         Configuration configuration = buildConfiguration("http", mockUrl, wmRuntimeInfo.getHttpPort());
@@ -168,6 +181,40 @@ class WebDownloadServiceTest {
         assertThat(tempDir.resolve(tool.id())).doesNotExist();
         testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(),
                 "Cannot determine the archive name. Skipping tool: " + tool.id());
+    }
+
+    @Test
+    void testDownload_InvalidPercentEncodingInArchiveName(WireMockRuntimeInfo wmRuntimeInfo) {
+        String mockUrl = "/download/toolfetch.zip";
+        Configuration configuration = buildConfiguration("http", mockUrl, wmRuntimeInfo.getHttpPort());
+        Tool tool = configuration.tools().getFirst();
+        stubWireMockToServeZip(mockUrl, "attachment; filename=tool%zz.zip");
+
+        Path path = webDownloadService.download(configuration, tool);
+
+        assertThat(getAllServeEvents()).hasSize(1);
+        verify(1, getRequestedFor(urlEqualTo(mockUrl)));
+        assertThat(path).isEqualTo(tempDir.resolve(tool.id()).resolve("tool%zz.zip")).isRegularFile();
+        testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(),
+                "Content-Disposition header contains invalid percent-encoding. Using the file name without decoding it");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"tool{}.zip", "tool{}%zz.zip"})
+    void testDownload_PlaceholderInArchiveName(String archiveName, WireMockRuntimeInfo wmRuntimeInfo) {
+        String mockUrl = "/download/toolfetch.zip";
+        Configuration configuration = buildConfiguration("http", mockUrl, wmRuntimeInfo.getHttpPort());
+        Tool tool = configuration.tools().getFirst();
+        stubWireMockToServeZip(mockUrl, "attachment; filename=" + archiveName);
+
+        Path path = webDownloadService.download(configuration, tool);
+
+        assertThat(getAllServeEvents()).hasSize(1);
+        verify(1, getRequestedFor(urlEqualTo(mockUrl)));
+        Path archivePath = tempDir.resolve(tool.id()).resolve(archiveName);
+        assertThat(path).isEqualTo(archivePath).isRegularFile();
+        testLogListAppenderSteps.assertAnyMatch(LogLevel.INFO.toString(),
+                "Downloading %s to %s".formatted(tool.url(), archivePath));
     }
 
     @Test

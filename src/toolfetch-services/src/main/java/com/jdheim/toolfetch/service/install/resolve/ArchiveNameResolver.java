@@ -63,8 +63,7 @@ public class ArchiveNameResolver implements FileNameResolver {
         Matcher matcher = FILENAME_RFC5987_PATTERN.matcher(contentDisposition);
         if (matcher.find()) {
             Charset charset = resolveCharset(matcher.group(1).trim());
-            String filename = escapePlusBeforeUrlDecode(matcher.group(3).trim());
-            return URLDecoder.decode(filename, charset);
+            return decodeHeaderFileName(matcher.group(3).trim(), charset);
         }
         return StringUtils.EMPTY;
     }
@@ -84,10 +83,18 @@ public class ArchiveNameResolver implements FileNameResolver {
     String resolveFromFilenamePattern(String contentDisposition) {
         Matcher matcher = FILENAME_PATTERN.matcher(contentDisposition);
         if (matcher.find()) {
-            String filename = escapePlusBeforeUrlDecode(matcher.group(1).trim());
-            return URLDecoder.decode(filename, StandardCharsets.UTF_8);
+            return decodeHeaderFileName(matcher.group(1).trim(), StandardCharsets.UTF_8);
         }
         return StringUtils.EMPTY;
+    }
+
+    private String decodeHeaderFileName(String fileName, Charset charset) {
+        try {
+            return URLDecoder.decode(escapePlusBeforeUrlDecode(fileName), charset);
+        } catch (IllegalArgumentException _) {
+            LOGGER.log("archive-name.header-invalid-percent-encoding", CONTENT_DISPOSITION_HEADER);
+            return fileName;
+        }
     }
 
     String resolveFromUri(HttpResponse<InputStream> httpResponse) {

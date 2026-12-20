@@ -24,6 +24,8 @@ import com.jdheim.toolfetch.step.log.TestLogListAppenderSteps;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 import org.slf4j.LoggerFactory;
 
@@ -63,6 +65,39 @@ class ToolFetchLoggerTest {
     }
 
     @Test
+    void testLogWithOneArgumentContainingPlaceholder() {
+        try (MockedStatic<ToolFetchLogger> _ = mockMessages("info", "info,This is 1st arg={}, this is 2nd arg={}")) {
+            assertThatIllegalArgumentException().isThrownBy(() -> logger.log("info", "tool{}.zip"))
+                    .withMessage("Log message requires an argument: info,This is 1st arg=tool{}.zip, this is 2nd arg={}");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "tool{}.zip", "{}{}", "\\{}", "C:\\tools\\{}", "\\\\{}", "error,{}"})
+    void testLogWithArgumentContainingPlaceholder(String argument) {
+        logger.log("info", argument);
+
+        testLogListAppenderSteps.assertAnyMatch(LogLevel.INFO.toString(), argument);
+        assertThat(testLogListAppenderSteps.messages()).containsExactly(argument);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "  tool.zip  "})
+    void testLogWithBlankOrPaddedArgument(String argument) {
+        logger.log("info", argument);
+
+        assertThat(testLogListAppenderSteps.messages()).containsExactly(argument);
+    }
+
+    @Test
+    void testLogWithArgumentsContainingPlaceholder() {
+        logger.log("archive-extract.started", "tool{}.zip", "\\{}");
+
+        testLogListAppenderSteps.assertAnyMatch(LogLevel.INFO.toString(), "Extracting tool{}.zip to \\{}");
+        assertThat(testLogListAppenderSteps.messages()).containsExactly("Extracting tool{}.zip to \\{}");
+    }
+
+    @Test
     void testLogWithArgument() {
         logger.log("info", "info message");
 
@@ -95,6 +130,15 @@ class ToolFetchLoggerTest {
 
         testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(),
                 "Download failed: \"java.lang.IllegalStateException: failed\". Skipping tool: toolfetch");
+        testLogListAppenderSteps.assertExceptionLogged(IllegalStateException.class);
+    }
+
+    @Test
+    void testLogExceptionWithPlaceholderInMessageAndArgument() {
+        logger.log(new IllegalStateException("failed x{}.txt"), "download.exception", "tool{}");
+
+        testLogListAppenderSteps.assertAnyMatch(LogLevel.WARN.toString(),
+                "Download failed: \"java.lang.IllegalStateException: failed x{}.txt\". Skipping tool: tool{}");
         testLogListAppenderSteps.assertExceptionLogged(IllegalStateException.class);
     }
 
