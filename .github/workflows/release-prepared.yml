@@ -60,7 +60,7 @@ jobs:
     needs: validate-release
     permissions:
       contents: read
-    uses: jdheim/toolfetch/.github/workflows/call-toolfetch-binary.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-toolfetch-binary.yml@main
     with:
       release-type: ${{ inputs.release-type }}
       source-ref: ${{ github.sha }}
@@ -71,7 +71,7 @@ jobs:
     needs: toolfetch-binary
     permissions:
       contents: read
-    uses: jdheim/toolfetch/.github/workflows/call-test-native.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-test-native.yml@main
     with:
       release-type: ${{ inputs.release-type }}
       source-ref: ${{ github.sha }}
@@ -85,14 +85,14 @@ jobs:
       contents: read
       actions: read
       checks: write
-    uses: jdheim/toolfetch/.github/workflows/call-test-report-native.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-test-report-native.yml@main
 
   toolfetch-archive:
     name: "Assemble ToolFetch Archive"
     needs: test-report-native
     permissions:
       contents: read
-    uses: jdheim/toolfetch/.github/workflows/call-toolfetch-archive.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-toolfetch-archive.yml@main
     with:
       release-type: ${{ inputs.release-type }}
       source-ref: ${{ github.sha }}
@@ -103,7 +103,7 @@ jobs:
     needs: test-report-native
     permissions:
       contents: read
-    uses: jdheim/toolfetch/.github/workflows/call-toolfetch-sboms.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-toolfetch-sboms.yml@main
     with:
       release-type: ${{ inputs.release-type }}
       source-ref: ${{ github.sha }}
@@ -114,7 +114,7 @@ jobs:
     needs: [ toolfetch-archive, toolfetch-sboms ]
     permissions:
       contents: write
-    uses: jdheim/toolfetch/.github/workflows/call-release.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-release.yml@main
     secrets:
       JDHEIM_GPG_PUBLIC_KEY: ${{ secrets.JDHEIM_GPG_PUBLIC_KEY }}
       JDHEIM_GPG_SECRET_KEY: ${{ secrets.JDHEIM_GPG_SECRET_KEY }}
@@ -131,10 +131,10 @@ jobs:
     needs: release
     permissions:
       contents: write
-    uses: jdheim/toolfetch/.github/workflows/call-project-version-bump.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-project-version-bump.yml@main
     secrets:
-      JDHEIM_ACTIONS_BOT_CLIENT_ID: ${{ secrets.JDHEIM_ACTIONS_BOT_CLIENT_ID }}
-      JDHEIM_ACTIONS_BOT_PRIVATE_KEY: ${{ secrets.JDHEIM_ACTIONS_BOT_PRIVATE_KEY }}
+      TUXYARD_ACTIONS_BOT_CLIENT_ID: ${{ secrets.TUXYARD_ACTIONS_BOT_CLIENT_ID }}
+      TUXYARD_ACTIONS_BOT_PRIVATE_KEY: ${{ secrets.TUXYARD_ACTIONS_BOT_PRIVATE_KEY }}
     with:
       project-version: ${{ needs.release.outputs.version }}
       draft-release: ${{ inputs.draft-release }}
@@ -146,7 +146,7 @@ jobs:
       id-token: write
       attestations: write
       artifact-metadata: write
-    uses: jdheim/toolfetch/.github/workflows/call-github-slsa-provenance.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-github-slsa-provenance.yml@main
     with:
       base64-subjects: ${{ needs.release.outputs.base64_subjects }}
 

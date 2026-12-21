@@ -13,9 +13,9 @@ public final class TestToolBuilder {
 
     private static final String DEFAULT_ID = "toolfetch";
 
-    private static final String DEFAULT_RESOLVED_URL = "https://github.com/jdheim/toolfetch/releases/download/v1.0.0/toolfetch-1.0.0-linux-amd64.tar.gz";
+    private static final String DEFAULT_RESOLVED_URL = "https://github.com/tuxyard/toolfetch/releases/download/v1.0.0/toolfetch-1.0.0-linux-amd64.tar.gz";
 
-    private static final String DEFAULT_UNRESOLVED_URL = "https://github.com/jdheim/toolfetch/releases/download/v${version}/toolfetch-${version}-linux-amd64.tar.gz";
+    private static final String DEFAULT_UNRESOLVED_URL = "https://github.com/tuxyard/toolfetch/releases/download/v${version}/toolfetch-${version}-linux-amd64.tar.gz";
 
     private static final String DEFAULT_VERSION = "1.0.0";
 

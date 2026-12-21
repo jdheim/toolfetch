@@ -12,7 +12,7 @@ concurrency:
 jobs:
   toolfetch-binary:
     name: "Assemble ToolFetch Binary"
-    uses: jdheim/toolfetch/.github/workflows/call-toolfetch-binary.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-toolfetch-binary.yml@main
     permissions:
       contents: read
     with:
@@ -21,7 +21,7 @@ jobs:
   test-native:
     name: "Test Native"
     needs: toolfetch-binary
-    uses: jdheim/toolfetch/.github/workflows/call-test-native.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-test-native.yml@main
     permissions:
       contents: read
     with:

@@ -12,13 +12,13 @@ concurrency:
 jobs:
   shellcheck:
     name: "ShellCheck"
-    uses: jdheim/toolfetch/.github/workflows/call-shellcheck.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-shellcheck.yml@main
     permissions:
       contents: read
 
   scan:
     name: "Scan"
-    uses: jdheim/toolfetch/.github/workflows/call-scan.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-scan.yml@main
     permissions:
       contents: read
     with:
@@ -26,7 +26,7 @@ jobs:
 
   jacoco-scan:
     name: "Jacoco Scan"
-    uses: jdheim/toolfetch/.github/workflows/call-scan-jacoco.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-scan-jacoco.yml@main
     permissions:
       contents: read
     with:

@@ -1,41 +1,41 @@
 <p align="center">
-    <a href="https://github.com/jdheim/toolfetch/releases" rel="noreferrer">
-        <img src="https://img.shields.io/github/v/release/jdheim/toolfetch?label=Latest%20Release&logo=github&logoColor=white" alt="Latest Release"/>
+    <a href="https://github.com/tuxyard/toolfetch/releases" rel="noreferrer">
+        <img src="https://img.shields.io/github/v/release/tuxyard/toolfetch?label=Latest%20Release&logo=github&logoColor=white" alt="Latest Release"/>
     </a>
-    <a href="https://github.com/jdheim/toolfetch/releases" rel="noreferrer">
-        <img src="https://img.shields.io/github/downloads/jdheim/toolfetch/total?label=Downloads&logo=github&logoColor=white" alt="Downloads"/>
+    <a href="https://github.com/tuxyard/toolfetch/releases" rel="noreferrer">
+        <img src="https://img.shields.io/github/downloads/tuxyard/toolfetch/total?label=Downloads&logo=github&logoColor=white" alt="Downloads"/>
     </a>
     <a href="https://slsa.dev" rel="noreferrer">
         <img src="https://slsa.dev/images/gh-badge-level3.svg" alt="SLSA: Level 3"/>
     </a>
     <a href="LICENSE" rel="noreferrer">
-        <img src="https://img.shields.io/github/license/jdheim/toolfetch?label=License&logo=googledocs&logoColor=white" alt="License"/>
+        <img src="https://img.shields.io/github/license/tuxyard/toolfetch?label=License&logo=googledocs&logoColor=white" alt="License"/>
     </a>
     <br/>
-    <a href="https://github.com/jdheim/toolfetch/actions/workflows/tests-and-scans.yml" rel="noreferrer">
-        <img src="https://img.shields.io/github/actions/workflow/status/jdheim/toolfetch/tests-and-scans.yml?label=Tests%20%26%20Scans&logo=github&logoColor=white&branch=main" alt="Tests & Scans"/>
+    <a href="https://github.com/tuxyard/toolfetch/actions/workflows/tests-and-scans.yml" rel="noreferrer">
+        <img src="https://img.shields.io/github/actions/workflow/status/tuxyard/toolfetch/tests-and-scans.yml?label=Tests%20%26%20Scans&logo=github&logoColor=white&branch=main" alt="Tests & Scans"/>
     </a>
-    <a href="https://github.com/jdheim/toolfetch/actions/workflows/scheduled-security-scans.yml" rel="noreferrer">
-        <img src="https://img.shields.io/github/actions/workflow/status/jdheim/toolfetch/scheduled-security-scans.yml?label=Security%20Scans&logo=github&logoColor=white&branch=main" alt="Security Scans"/>
+    <a href="https://github.com/tuxyard/toolfetch/actions/workflows/scheduled-security-scans.yml" rel="noreferrer">
+        <img src="https://img.shields.io/github/actions/workflow/status/tuxyard/toolfetch/scheduled-security-scans.yml?label=Security%20Scans&logo=github&logoColor=white&branch=main" alt="Security Scans"/>
     </a>
-    <a href="https://github.com/jdheim/toolfetch/actions/workflows/github-code-scanning/codeql" rel="noreferrer">
-        <img src="https://img.shields.io/github/actions/workflow/status/jdheim/toolfetch/github-code-scanning/codeql?label=CodeQL&logo=github&logoColor=white&branch=main" alt="CodeQL"/>
+    <a href="https://github.com/tuxyard/toolfetch/actions/workflows/github-code-scanning/codeql" rel="noreferrer">
+        <img src="https://img.shields.io/github/actions/workflow/status/tuxyard/toolfetch/github-code-scanning/codeql?label=CodeQL&logo=github&logoColor=white&branch=main" alt="CodeQL"/>
     </a>
     <br/>
-    <a href="https://github.com/jdheim/toolfetch/actions/workflows/tests-and-scans.yml" rel="noreferrer">
-        <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/jdheim/toolfetch/refs/heads/badges/test-coverage.json" alt="Test Coverage (%)"/>
+    <a href="https://github.com/tuxyard/toolfetch/actions/workflows/tests-and-scans.yml" rel="noreferrer">
+        <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/tuxyard/toolfetch/refs/heads/badges/test-coverage.json" alt="Test Coverage (%)"/>
     </a>
-    <a href="https://github.com/jdheim/toolfetch/actions/workflows/tests-and-scans.yml" rel="noreferrer">
-        <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/jdheim/toolfetch/refs/heads/badges/test-condition-coverage.json" alt="Test Condition Coverage (%)"/>
+    <a href="https://github.com/tuxyard/toolfetch/actions/workflows/tests-and-scans.yml" rel="noreferrer">
+        <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/tuxyard/toolfetch/refs/heads/badges/test-condition-coverage.json" alt="Test Condition Coverage (%)"/>
     </a>
-    <a href="https://github.com/jdheim/toolfetch/actions/workflows/tests-and-scans.yml" rel="noreferrer">
-        <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/jdheim/toolfetch/refs/heads/badges/duplicated-lines.json" alt="Duplicated Lines (%)"/>
+    <a href="https://github.com/tuxyard/toolfetch/actions/workflows/tests-and-scans.yml" rel="noreferrer">
+        <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/tuxyard/toolfetch/refs/heads/badges/duplicated-lines.json" alt="Duplicated Lines (%)"/>
     </a>
-    <a href="https://github.com/jdheim/toolfetch/actions/workflows/tests-and-scans.yml" rel="noreferrer">
-        <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/jdheim/toolfetch/refs/heads/badges/sonarqube-code-issues.json" alt="SonarQube Code Issues"/>
+    <a href="https://github.com/tuxyard/toolfetch/actions/workflows/tests-and-scans.yml" rel="noreferrer">
+        <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/tuxyard/toolfetch/refs/heads/badges/sonarqube-code-issues.json" alt="SonarQube Code Issues"/>
     </a>
-    <a href="https://github.com/jdheim/toolfetch/actions/workflows/tests-and-scans.yml" rel="noreferrer">
-        <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/jdheim/toolfetch/refs/heads/badges/sonarqube-security-hotspots.json" alt="SonarQube Security Hotspots"/>
+    <a href="https://github.com/tuxyard/toolfetch/actions/workflows/tests-and-scans.yml" rel="noreferrer">
+        <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/tuxyard/toolfetch/refs/heads/badges/sonarqube-security-hotspots.json" alt="SonarQube Security Hotspots"/>
     </a>
 </p>
 
@@ -55,7 +55,7 @@ Installation demo using [toolfetch.yaml](assets/tapes/toolfetch.yaml):
 
 ## Installation
 
-1. Download the latest release for your OS/architecture from [Releases](https://github.com/jdheim/toolfetch/releases).
+1. Download the latest release for your OS/architecture from [Releases](https://github.com/tuxyard/toolfetch/releases).
 2. Extract the archive into your chosen installation directory.
 3. On Linux, open a terminal in the installation directory and make the binary executable:
 
@@ -108,7 +108,7 @@ Given the following configuration file named `toolfetch.yaml`:
 destination: "/opt"
 tools:
   - id: "toolfetch"
-    url: "https://github.com/jdheim/toolfetch/releases/download/v0.1.1/toolfetch-0.1.1-linux-amd64.tar.gz"
+    url: "https://github.com/tuxyard/toolfetch/releases/download/v0.1.1/toolfetch-0.1.1-linux-amd64.tar.gz"
 ```
 
 When you invoke the command: `toolfetch install`, the latest version of the tool will be installed like this:
@@ -141,7 +141,7 @@ destination: "/opt"
 tools:
   - id: "toolfetch"
     version: "0.1.1"
-    url: "https://github.com/jdheim/toolfetch/releases/download/v${version}/toolfetch-${version}-linux-amd64.tar.gz"
+    url: "https://github.com/tuxyard/toolfetch/releases/download/v${version}/toolfetch-${version}-linux-amd64.tar.gz"
   - id: "intellij-idea"
     version: "2026.3"
     url: "https://download.jetbrains.com/idea/idea-${version}.tar.gz"
@@ -164,7 +164,7 @@ destination: "/opt"
 tools:
   - id: "toolfetch"
     version: "0.1.1"
-    url: "https://github.com/jdheim/toolfetch/releases/download/v${version}/toolfetch-${version}-linux-amd64.tar.gz"
+    url: "https://github.com/tuxyard/toolfetch/releases/download/v${version}/toolfetch-${version}-linux-amd64.tar.gz"
     destination: "best-tools" # or absolute path: "/opt/best-tools"
   - id: "intellij-idea"
     version: "2026.3"
@@ -191,7 +191,7 @@ destination: "/opt"
 tools:
   - id: "toolfetch"
     version: "0.1.1"
-    url: "https://github.com/jdheim/toolfetch/releases/download/v${version}/toolfetch-${version}-linux-amd64.tar.gz"
+    url: "https://github.com/tuxyard/toolfetch/releases/download/v${version}/toolfetch-${version}-linux-amd64.tar.gz"
     checksums:
       sha256: "12d2ad27b35f5e4e7826bed39f4a50aab6d744f91db20f4f8f4202f4cc1d5ec6"
   - id: "intellij-idea"
@@ -226,7 +226,7 @@ destination: "$HOME/tools"
 tools:
   - id: "toolfetch"
     version: "0.1.1"
-    url: "https://github.com/jdheim/toolfetch/releases/download/v${version}/toolfetch-${version}-linux-amd64.tar.gz"
+    url: "https://github.com/tuxyard/toolfetch/releases/download/v${version}/toolfetch-${version}-linux-amd64.tar.gz"
     destination: "${DEV_HOME}/best-tools"
   - id: "intellij-idea"
     version: "2026.3"
@@ -247,7 +247,7 @@ http:
 tools:
   - id: "toolfetch"
     version: "0.1.1"
-    url: "https://github.com/jdheim/toolfetch/releases/download/v${version}/toolfetch-${version}-linux-amd64.tar.gz"
+    url: "https://github.com/tuxyard/toolfetch/releases/download/v${version}/toolfetch-${version}-linux-amd64.tar.gz"
 ```
 
 If your organization uses a custom Certificate Authority, you may need to configure a TrustStore:
@@ -265,7 +265,7 @@ http:
 tools:
   - id: "toolfetch"
     version: "0.1.1"
-    url: "https://github.com/jdheim/toolfetch/releases/download/v${version}/toolfetch-${version}-linux-amd64.tar.gz"
+    url: "https://github.com/tuxyard/toolfetch/releases/download/v${version}/toolfetch-${version}-linux-amd64.tar.gz"
 ```
 
 Otherwise, you may encounter an exception like this:
@@ -331,7 +331,7 @@ Choose a location you trust: ToolFetch does not check the parent folders.
 The log file is overwritten on each run. Console output includes messages at `INFO` level and above. `DEBUG` level messages are available in the log
 file for troubleshooting.
 
-If you encounter an issue with ToolFetch, report it in [GitHub Issues](https://github.com/jdheim/toolfetch/issues). Describe the issue in detail,
+If you encounter an issue with ToolFetch, report it in [GitHub Issues](https://github.com/tuxyard/toolfetch/issues). Describe the issue in detail,
 include `toolfetch.log` and steps to reproduce it.
 
 ## 💖 Support

@@ -60,15 +60,15 @@ $ gh auth login
 - Verify the release artifact matches the provenance attestation:
 
 ```shell
-$ gh attestation verify toolfetch-X.X.X-linux-amd64.tar.gz --repo jdheim/toolfetch
+$ gh attestation verify toolfetch-X.X.X-linux-amd64.tar.gz --repo tuxyard/toolfetch
 Loaded digest sha256:59b618ea70f37c90418c71002bf2a9de46649c42c30f5e35f68ffc01010ddb5f for file:///toolfetch-X.X.X-linux-amd64.tar.gz
 Loaded 1 attestation from GitHub API
 
 The following policy criteria will be enforced:
 - Predicate type must match:................ https://slsa.dev/provenance/v1
-- Source Repository Owner URI must match:... https://github.com/jdheim
-- Source Repository URI must match:......... https://github.com/jdheim/toolfetch
-- Subject Alternative Name must match regex: (?i)^https://github.com/jdheim/toolfetch/
+- Source Repository Owner URI must match:... https://github.com/tuxyard
+- Source Repository URI must match:......... https://github.com/tuxyard/toolfetch
+- Subject Alternative Name must match regex: (?i)^https://github.com/tuxyard/toolfetch/
 - OIDC Issuer must match:................... https://token.actions.githubusercontent.com
 
 ✓ Verification succeeded!
@@ -76,9 +76,9 @@ The following policy criteria will be enforced:
 The following 1 attestation matched the policy criteria
 
 - Attestation #1
-  - Build repo:..... jdheim/toolfetch
+  - Build repo:..... tuxyard/toolfetch
   - Build workflow:. .github/workflows/release.yml@refs/heads/main
-  - Signer repo:.... jdheim/toolfetch
+  - Signer repo:.... tuxyard/toolfetch
   - Signer workflow: .github/workflows/call-attest-build-provenance.yml@refs/heads/main
 ```
 
@@ -95,13 +95,13 @@ Install the required tool:
 Follow these instructions to verify release artifacts using the provenance attestation:
 
 - Download provenance attestation: [
-  `toolfetch-X.X.X-provenance.intoto.jsonl`](https://github.com/jdheim/toolfetch/releases).
+  `toolfetch-X.X.X-provenance.intoto.jsonl`](https://github.com/tuxyard/toolfetch/releases).
 - Verify the release artifact matches the provenance attestation:
 
 ```shell
 $ slsa-verifier verify-artifact toolfetch-X.X.X-linux-amd64.tar.gz \
     --provenance-path toolfetch-X.X.X-provenance.intoto.jsonl \
-    --source-uri github.com/jdheim/toolfetch
+    --source-uri github.com/tuxyard/toolfetch
 Verified build using builder "https://github.com/slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@refs/tags/v2.1.0" at commit 9cbd8b60bb3f7532036661f881ddbb6099d49e11
 Verifying artifact toolfetch-X.X.X-linux-amd64.tar.gz: PASSED
 
@@ -130,7 +130,7 @@ sub   rsa4096 2026-03-01 [E]
 ```
 
 - Import the key with `gpg --import jdheim.asc`
-- Download signature: [`toolfetch-X.X.X-linux-amd64.tar.gz.asc`](https://github.com/jdheim/toolfetch/releases).
+- Download signature: [`toolfetch-X.X.X-linux-amd64.tar.gz.asc`](https://github.com/tuxyard/toolfetch/releases).
 - Verify the release artifact with its signature:
 
 ```shell
@@ -150,8 +150,8 @@ Release artifacts also include SHA-256 checksum files that can be used to verify
 
 Follow these instructions to verify release artifacts using their checksums:
 
-- Download the checksum file: [toolfetch-X.X.X-linux-amd64.tar.gz.sha256](https://github.com/jdheim/toolfetch/releases)
-  or [checksums_sha256.txt](https://github.com/jdheim/toolfetch/releases)
+- Download the checksum file: [toolfetch-X.X.X-linux-amd64.tar.gz.sha256](https://github.com/tuxyard/toolfetch/releases)
+  or [checksums_sha256.txt](https://github.com/tuxyard/toolfetch/releases)
 - Verify the release artifact with its checksum:
 
 ```shell

@@ -3,9 +3,9 @@ name: "Call: Project Version Bump"
 on:
   workflow_call:
     secrets:
-      JDHEIM_ACTIONS_BOT_CLIENT_ID:
+      TUXYARD_ACTIONS_BOT_CLIENT_ID:
         required: true
-      JDHEIM_ACTIONS_BOT_PRIVATE_KEY:
+      TUXYARD_ACTIONS_BOT_PRIVATE_KEY:
         required: true
     inputs:
       project-version:
@@ -25,17 +25,17 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     steps:
-      - name: "Generate Token of jdheim-actions[bot]"
-        id: jdheim-actions-bot-token
+      - name: "Generate Token of tuxyard-actions[bot]"
+        id: tuxyard-actions-bot-token
         uses: actions/create-github-app-token@v3
         with:
-          client-id: ${{ secrets.JDHEIM_ACTIONS_BOT_CLIENT_ID }}
-          private-key: ${{ secrets.JDHEIM_ACTIONS_BOT_PRIVATE_KEY }}
+          client-id: ${{ secrets.TUXYARD_ACTIONS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.TUXYARD_ACTIONS_BOT_PRIVATE_KEY }}
 
       - name: "Checkout"
         uses: actions/checkout@v7
         with:
-          token: ${{ steps.jdheim-actions-bot-token.outputs.token }}
+          token: ${{ steps.tuxyard-actions-bot-token.outputs.token }}
           ref: ${{ github.ref_name }}
 
       - name: "Cache Maven Wrapper"
@@ -77,7 +77,7 @@ jobs:
         with:
           message: "chore: Bump Project Version to ${{ env.BUMPED_PROJECT_VERSION }}"
           ref: ${{ github.ref_name }}
-          token: ${{ steps.jdheim-actions-bot-token.outputs.token }}
+          token: ${{ steps.tuxyard-actions-bot-token.outputs.token }}
           files: |
             **/pom.xml
             jreleaser.yml

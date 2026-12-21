@@ -39,10 +39,10 @@ jobs:
     name: "Prepare Release Version"
     permissions:
       contents: write
-    uses: jdheim/toolfetch/.github/workflows/call-prepare-release.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-prepare-release.yml@main
     secrets:
-      JDHEIM_ACTIONS_BOT_CLIENT_ID: ${{ secrets.JDHEIM_ACTIONS_BOT_CLIENT_ID }}
-      JDHEIM_ACTIONS_BOT_PRIVATE_KEY: ${{ secrets.JDHEIM_ACTIONS_BOT_PRIVATE_KEY }}
+      TUXYARD_ACTIONS_BOT_CLIENT_ID: ${{ secrets.TUXYARD_ACTIONS_BOT_CLIENT_ID }}
+      TUXYARD_ACTIONS_BOT_PRIVATE_KEY: ${{ secrets.TUXYARD_ACTIONS_BOT_PRIVATE_KEY }}
     with:
       project-version-bump-type: ${{ inputs.project-version-bump-type }}
       release-type: ${{ inputs.release-type }}

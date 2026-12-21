@@ -5,9 +5,9 @@ name: "Call: Publish Badges"
 on:
   workflow_call:
     secrets:
-      JDHEIM_ACTIONS_BOT_CLIENT_ID:
+      TUXYARD_ACTIONS_BOT_CLIENT_ID:
         required: true
-      JDHEIM_ACTIONS_BOT_PRIVATE_KEY:
+      TUXYARD_ACTIONS_BOT_PRIVATE_KEY:
         required: true
 
 jobs:
@@ -19,17 +19,17 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     steps:
-      - name: "Generate Token of jdheim-actions[bot]"
-        id: jdheim-actions-bot-token
+      - name: "Generate Token of tuxyard-actions[bot]"
+        id: tuxyard-actions-bot-token
         uses: actions/create-github-app-token@v3
         with:
-          client-id: ${{ secrets.JDHEIM_ACTIONS_BOT_CLIENT_ID }}
-          private-key: ${{ secrets.JDHEIM_ACTIONS_BOT_PRIVATE_KEY }}
+          client-id: ${{ secrets.TUXYARD_ACTIONS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.TUXYARD_ACTIONS_BOT_PRIVATE_KEY }}
 
       - name: "Checkout"
         uses: actions/checkout@v7
         with:
-          token: ${{ steps.jdheim-actions-bot-token.outputs.token }}
+          token: ${{ steps.tuxyard-actions-bot-token.outputs.token }}
           ref: badges
 
       - name: "Clean Badges"
@@ -48,6 +48,6 @@ jobs:
         with:
           message: "chore: Publish Badges"
           ref: refs/heads/badges
-          token: ${{ steps.jdheim-actions-bot-token.outputs.token }}
+          token: ${{ steps.tuxyard-actions-bot-token.outputs.token }}
           files: |
             **

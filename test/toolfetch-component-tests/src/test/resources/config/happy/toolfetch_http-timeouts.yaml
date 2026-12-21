@@ -5,4 +5,4 @@ http:
 tools:
   - id: "toolfetch"
     version: "0.1.1"
-    url: "https://github.com/jdheim/toolfetch/releases/download/v${version}/toolfetch-${version}-linux-amd64.tar.gz"
+    url: "https://github.com/tuxyard/toolfetch/releases/download/v${version}/toolfetch-${version}-linux-amd64.tar.gz"

@@ -24,7 +24,7 @@ project:
   license: 'Apache-2.0'
   copyright: 'Copyright 2026 JDHeim.com'
   links:
-    homepage: 'https://github.com/jdheim/toolfetch'
+    homepage: 'https://github.com/tuxyard/toolfetch'
   languages:
     java:
       groupId: 'com.jdheim'
@@ -262,6 +262,6 @@ release:
         contributors:
           - 'p-marcin'
           - 'dependabot'
-          - 'jdheim-actions'
+          - 'tuxyard-actions'
           - 'github-actions'
           - 'GitHub'

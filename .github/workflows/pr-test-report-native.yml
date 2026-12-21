@@ -15,4 +15,4 @@ jobs:
       contents: read
       actions: read
       checks: write
-    uses: jdheim/toolfetch/.github/workflows/call-test-report-native.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-test-report-native.yml@main

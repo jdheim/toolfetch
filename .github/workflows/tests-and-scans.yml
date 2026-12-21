@@ -13,19 +13,19 @@ concurrency:
 jobs:
   shellcheck:
     name: "ShellCheck"
-    uses: jdheim/toolfetch/.github/workflows/call-shellcheck.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-shellcheck.yml@main
     permissions:
       contents: read
 
   scan:
     name: "Scan"
-    uses: jdheim/toolfetch/.github/workflows/call-scan.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-scan.yml@main
     permissions:
       contents: read
 
   sonarqube-scan:
     name: "SonarQube Scan"
-    uses: jdheim/toolfetch/.github/workflows/call-scan-sonarqube.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-scan-sonarqube.yml@main
     permissions:
       contents: read
     secrets:
@@ -40,7 +40,7 @@ jobs:
       contents: read
       actions: read
       checks: write
-    uses: jdheim/toolfetch/.github/workflows/call-test-report.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-test-report.yml@main
 
   publish-badges:
     name: "Publish Badges"
@@ -48,14 +48,14 @@ jobs:
     if: ${{ !cancelled() }}
     permissions:
       contents: write
-    uses: jdheim/toolfetch/.github/workflows/call-publish-badges.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-publish-badges.yml@main
     secrets:
-      JDHEIM_ACTIONS_BOT_CLIENT_ID: ${{ secrets.JDHEIM_ACTIONS_BOT_CLIENT_ID }}
-      JDHEIM_ACTIONS_BOT_PRIVATE_KEY: ${{ secrets.JDHEIM_ACTIONS_BOT_PRIVATE_KEY }}
+      TUXYARD_ACTIONS_BOT_CLIENT_ID: ${{ secrets.TUXYARD_ACTIONS_BOT_CLIENT_ID }}
+      TUXYARD_ACTIONS_BOT_PRIVATE_KEY: ${{ secrets.TUXYARD_ACTIONS_BOT_PRIVATE_KEY }}
 
   owasp-scan:
     name: "OWASP Scan"
-    uses: jdheim/toolfetch/.github/workflows/call-scan-owasp.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-scan-owasp.yml@main
     permissions:
       contents: read
     secrets:
@@ -63,14 +63,14 @@ jobs:
 
   toolfetch-binary:
     name: "Assemble ToolFetch Binary"
-    uses: jdheim/toolfetch/.github/workflows/call-toolfetch-binary.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-toolfetch-binary.yml@main
     permissions:
       contents: read
 
   test-native:
     name: "Test Native"
     needs: toolfetch-binary
-    uses: jdheim/toolfetch/.github/workflows/call-test-native.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-test-native.yml@main
     permissions:
       contents: read
 
@@ -82,4 +82,4 @@ jobs:
       contents: read
       actions: read
       checks: write
-    uses: jdheim/toolfetch/.github/workflows/call-test-report-native.yml@main
+    uses: tuxyard/toolfetch/.github/workflows/call-test-report-native.yml@main

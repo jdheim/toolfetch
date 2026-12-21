@@ -3,9 +3,9 @@ name: "Call: Prepare Release"
 on:
   workflow_call:
     secrets:
-      JDHEIM_ACTIONS_BOT_CLIENT_ID:
+      TUXYARD_ACTIONS_BOT_CLIENT_ID:
         required: true
-      JDHEIM_ACTIONS_BOT_PRIVATE_KEY:
+      TUXYARD_ACTIONS_BOT_PRIVATE_KEY:
         required: true
     inputs:
       project-version-bump-type:
@@ -71,13 +71,13 @@ jobs:
           release-type: ${{ inputs.release-type }}
           project-version: ${{ steps.version.outputs.version }}
 
-      - name: "Generate Token of jdheim-actions[bot]"
-        id: jdheim-actions-bot-token
+      - name: "Generate Token of tuxyard-actions[bot]"
+        id: tuxyard-actions-bot-token
         if: ${{ inputs.release-type == 'GA' && inputs.draft-release != 'true' }}
         uses: actions/create-github-app-token@v3
         with:
-          client-id: ${{ secrets.JDHEIM_ACTIONS_BOT_CLIENT_ID }}
-          private-key: ${{ secrets.JDHEIM_ACTIONS_BOT_PRIVATE_KEY }}
+          client-id: ${{ secrets.TUXYARD_ACTIONS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.TUXYARD_ACTIONS_BOT_PRIVATE_KEY }}
 
       - name: "Commit Release Version"
         id: commit
@@ -86,7 +86,7 @@ jobs:
         with:
           message: "chore: Bump Project Version to ${{ steps.version.outputs.version }} [skip ci]"
           ref: ${{ github.ref_name }}
-          token: ${{ steps.jdheim-actions-bot-token.outputs.token }}
+          token: ${{ steps.tuxyard-actions-bot-token.outputs.token }}
           files: |
             **/pom.xml
             jreleaser.yml
